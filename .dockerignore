@@ -1,0 +1,14 @@
+.git
+.github
+.local-dev
+node_modules
+**/node_modules
+**/.env
+**/.env.*
+!server/.env.example
+client/dist
+server/dist
+coverage
+*.log
+*.pdf
+screenshots

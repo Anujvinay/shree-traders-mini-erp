@@ -49,18 +49,18 @@ Copy-Item server/.env.example server/.env
 
 Configure `server/.env` locally. Never commit this file or print its values.
 
-| Variable           | Purpose                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `PORT`             | API port; defaults to `4000`                                                                         |
-| `NODE_ENV`         | Runtime environment                                                                                  |
-| `MONGODB_URI`      | Development Atlas URI targeting `shree_traders_erp`                                                  |
-| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`                                                |
-| `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters                                    |
-| `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`                                             |
-| `CLIENT_ORIGINS`   | Optional comma-separated allowlist for multiple browser origins                                      |
-| `SWAGGER_ENABLED`  | Set explicitly to `true` to expose `/api/docs` and `/api/openapi.json`; defaults off                 |
-| `LOG_LEVEL`        | Pino level (`silent`, `error`, `warn`, `info`, `debug` or `trace`); defaults to `info` in production |
-| `SHUTDOWN_TIMEOUT_MS` | Graceful-shutdown timeout; defaults to `10000` ms and supports values of at least `1000` ms       |
+| Variable              | Purpose                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `PORT`                | API port; defaults to `4000`                                                                         |
+| `NODE_ENV`            | Runtime environment                                                                                  |
+| `MONGODB_URI`         | Development Atlas URI targeting `shree_traders_erp`                                                  |
+| `MONGODB_TEST_URI`    | Separate Atlas URI targeting `shree_traders_erp_test`                                                |
+| `JWT_SECRET`          | JWT signing key; production values must be at least 32 characters                                    |
+| `CLIENT_ORIGIN`       | Allowed browser origin, normally `http://localhost:5173`                                             |
+| `CLIENT_ORIGINS`      | Optional comma-separated allowlist for multiple browser origins                                      |
+| `SWAGGER_ENABLED`     | Set explicitly to `true` to expose `/api/docs` and `/api/openapi.json`; defaults off                 |
+| `LOG_LEVEL`           | Pino level (`silent`, `error`, `warn`, `info`, `debug` or `trace`); defaults to `info` in production |
+| `SHUTDOWN_TIMEOUT_MS` | Graceful-shutdown timeout; defaults to `10000` ms and supports values of at least `1000` ms          |
 
 The test suite requires an explicit `MONGODB_TEST_URI` and refuses to clean or test a database whose name is not exactly `shree_traders_erp_test`.
 
@@ -125,6 +125,37 @@ Production application startup disables Mongoose automatic index creation. Befor
 
 Graceful shutdown allows active requests to complete, closes idle connections, disconnects MongoDB, and has a 10-second default forced-termination fallback. Set `SHUTDOWN_TIMEOUT_MS` to a value of at least 1000 milliseconds when deployment topology requires a different grace period.
 
+## Local Docker Compose
+
+Docker Desktop with the Linux engine, Compose v2, and at least 4 GB available to Docker are required. The Phase 9 stack is intentionally local-only: MongoDB is a private, persistent single-node replica set for transaction compatibility, not production high availability. It never uses Atlas credentials or connects to Atlas by default.
+
+Start the isolated project with a locally chosen secret (PowerShell example):
+
+```powershell
+$env:JWT_SECRET = 'replace-with-a-local-secret-at-least-32-characters'
+docker compose -p shree-traders-phase9 up --build -d
+```
+
+The frontend is available only on the local host at `http://localhost:18080`. Nginx serves the SPA, marks root and SPA-fallback HTML `no-cache`, proxies same-origin `/api` requests to the backend, preserves cookies and response headers, disables API caching, and caches only fingerprinted static assets. MongoDB is not published to the host. The local Compose backend explicitly uses `NODE_ENV=development` so its HTTP-only local cookie can function without TLS; production remains `NODE_ENV=production` with mandatory `Secure` cookies and HTTPS. The Compose project provisions indexes before the backend accepts traffic; the provisioning step uses only idempotent, non-destructive `createIndexes()` calls.
+
+Verify the stack with:
+
+```powershell
+docker compose -p shree-traders-phase9 ps
+docker compose -p shree-traders-phase9 logs -f backend
+Invoke-WebRequest http://localhost:18080/api/health
+```
+
+Demo data is never seeded automatically. After the stack is healthy, run the explicit local-only seed command:
+
+```powershell
+docker compose -p shree-traders-phase9 run --rm -e NODE_ENV=development backend node server/dist/seed.js
+```
+
+This creates the documented local demo users, customers and products in the Compose database only. Stop and restart without deleting the named volume with `docker compose -p shree-traders-phase9 stop` and `docker compose -p shree-traders-phase9 start`; `docker compose -p shree-traders-phase9 down` removes containers and the private network but preserves the named database volume unless `--volumes` is explicitly supplied. Never use the local seed command in production.
+
+GitHub Actions runs npm installation, quality checks, domain/Jest/Vitest/integration tests against an isolated replica set, builds, a production audit that fails on any production vulnerability, Docker build verification and a full-history Gitleaks scan. Dependabot monitors npm workspace dependencies and GitHub Actions. GitHub Actions execution and full-history Gitleaks verification are configured but remain pending until the workflow runs on GitHub.
+
 ## Pricing and invoice assumptions
 
 Product price is server-authoritative. The order API accepts product IDs and quantities; it derives the rate from the current product record to prevent client-side price tampering. Draft edits recalculate from the current server price. Confirmed orders and generated invoices retain their historical line-price snapshots.
@@ -167,6 +198,8 @@ Latest verified results:
 - Full audit: current exit code 1 with 18 remaining development-only Jest/glob/minimatch advisories; jsdom/parse5 high findings were remediated
 - Production-only audit: exit code 0, zero vulnerabilities
 
+The production-only audit is currently clean with zero vulnerabilities. The full audit retains 18 moderate development-only advisories. Docker Scout image vulnerability scanning was not verified locally because Docker Scout requires Docker Hub authentication; no image-scan result is claimed.
+
 Phase 8 verification additionally passed the structured-logging redaction tests, backend and frontend TypeScript checks, ESLint, Prettier, UTF-8 validation and `git diff --check`. The client production build completed with Vite after allowing its esbuild subprocess to start.
 
 The current full audit reports development-only Jest/glob/minimatch advisories. `jsdom` was upgraded from 26.1.0 to 29.1.1, resolving the high parse5 path. The Phase 7 Swagger packages introduced no findings, and the production-only audit remains clean. Remaining Jest toolchain upgrades are deferred because the available fixes require an unrelated major compatibility change or unsafe overrides.
@@ -179,7 +212,7 @@ The repository includes Jest backend unit tests, Vitest/React Testing Library fr
 - PDF generation is loaded only when `Download PDF` is selected; the PDF uses jsPDF standard fonts and renders currency as `INR` for reliable encoding.
 - Browser authentication uses secure HttpOnly cookies with origin protection and session invalidation. Production still requires HTTPS, exact trusted origins and a correctly configured reverse proxy.
 - The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.
-- Potential future work includes CI security checks, richer audit filtering, broader frontend feature-flow coverage and browser automation.
+- Potential future work includes remote CI execution, authenticated container image scanning, richer audit filtering, broader frontend feature-flow coverage and browser automation.
 
 ## Security and repository hygiene
 

@@ -1,0 +1,98 @@
+name: shree-traders-phase9
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['mongod', '--replSet', 'rs0', '--bind_ip_all', '--port', '27017']
+    restart: unless-stopped
+    networks: [private]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD-SHELL', "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mongo-init:
+    image: mongo:8.0
+    networks: [private]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: 'no'
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >-
+        mongosh --host mongo:27017 --quiet --eval
+        "try { rs.status(); print('replica set already initialized') } catch (e) {
+        rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }";
+        for i in $$(seq 1 30); do
+        mongosh --host mongo:27017 --quiet --eval "try { rs.status().members.some(m => m.stateStr === 'PRIMARY') } catch (e) { false }" | grep -q true && exit 0;
+        sleep 1; done; exit 1
+
+  index-provision:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    networks: [private]
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+    restart: 'no'
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017/shree_traders_erp_docker?replicaSet=rs0
+    command: ['node', 'server/dist/provision-indexes.js']
+
+  backend:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks: [private]
+    depends_on:
+      index-provision:
+        condition: service_completed_successfully
+    environment:
+      # Local-only HTTP mode keeps production Secure cookies unchanged.
+      NODE_ENV: development
+      PORT: 4000
+      MONGODB_URI: mongodb://mongo:27017/shree_traders_erp_docker?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the environment before starting Compose}
+      CLIENT_ORIGINS: http://localhost:18080
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-10000}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 5
+
+  frontend:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 10s
+    networks: [private]
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:18080:80'
+
+networks:
+  private:
+    driver: bridge
+
+volumes:
+  mongo_data:
