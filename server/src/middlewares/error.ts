@@ -1,4 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
+import { logger } from '../config/logger.js';
+import type { CorrelatedRequest } from './requestContext.js';
 type ErrorDetails = {
   name?: string;
   code?: number;
@@ -26,5 +28,14 @@ export const errorHandler = (error: unknown, _req: Request, res: Response, _next
       : err.code === 11000
         ? 'A record with the same unique value already exists'
         : err.message || 'Request failed';
+  logger.error(
+    {
+      requestId: (_req as CorrelatedRequest).requestId,
+      errorName: err.name,
+      status,
+      message: status === 500 ? 'Internal server error' : message,
+    },
+    'request failed',
+  );
   res.status(status).json({ message, issues: status === 400 ? err.issues : undefined });
 };

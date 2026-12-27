@@ -6,7 +6,7 @@ Shree Traders Mini ERP is a MERN-style trading operations application covering a
 
 - Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons, jsPDF and write-excel-file
 - Backend: Node.js, Express, TypeScript and Mongoose 9
-- Data and security: MongoDB Atlas, JWT in secure HttpOnly cookies, bcryptjs, Zod 4, Helmet, CORS and rate limiting
+- Data and security: MongoDB Atlas, JWT in secure HttpOnly cookies, bcryptjs, Zod 4, Helmet, CORS, rate limiting and Pino structured logging
 - Verification: Jest, Vitest/React Testing Library, Node test runner, Supertest, TypeScript builds and npm audit
 
 ## Project structure
@@ -49,16 +49,18 @@ Copy-Item server/.env.example server/.env
 
 Configure `server/.env` locally. Never commit this file or print its values.
 
-| Variable           | Purpose                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `PORT`             | API port; defaults to `4000`                                                         |
-| `NODE_ENV`         | Runtime environment                                                                  |
-| `MONGODB_URI`      | Development Atlas URI targeting `shree_traders_erp`                                  |
-| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`                                |
-| `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters                    |
-| `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`                             |
-| `CLIENT_ORIGINS`   | Optional comma-separated allowlist for multiple browser origins                      |
-| `SWAGGER_ENABLED`  | Set explicitly to `true` to expose `/api/docs` and `/api/openapi.json`; defaults off |
+| Variable           | Purpose                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `PORT`             | API port; defaults to `4000`                                                                         |
+| `NODE_ENV`         | Runtime environment                                                                                  |
+| `MONGODB_URI`      | Development Atlas URI targeting `shree_traders_erp`                                                  |
+| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`                                                |
+| `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters                                    |
+| `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`                                             |
+| `CLIENT_ORIGINS`   | Optional comma-separated allowlist for multiple browser origins                                      |
+| `SWAGGER_ENABLED`  | Set explicitly to `true` to expose `/api/docs` and `/api/openapi.json`; defaults off                 |
+| `LOG_LEVEL`        | Pino level (`silent`, `error`, `warn`, `info`, `debug` or `trace`); defaults to `info` in production |
+| `SHUTDOWN_TIMEOUT_MS` | Graceful-shutdown timeout; defaults to `10000` ms and supports values of at least `1000` ms       |
 
 The test suite requires an explicit `MONGODB_TEST_URI` and refuses to clean or test a database whose name is not exactly `shree_traders_erp_test`.
 
@@ -111,6 +113,18 @@ The seed command is disabled when `NODE_ENV=production`; production deployments 
 - Opt-in Swagger UI and OpenAPI 3.0 JSON documentation at `/api/docs` and `/api/openapi.json`. Documentation contains no credentials or private records and is disabled unless `SWAGGER_ENABLED=true` is explicitly configured.
 - Responsive enterprise interface with persisted dark mode by default and an accessible light theme alternative.
 
+## Database and logging architecture
+
+Default list and lifecycle access paths use schema-owned compound indexes for active customer/product creation ordering, inventory stock ordering, order creation/status/confirmation filtering and invoice issue ordering. Stock ledger and order audit history retain their deterministic `{ product/order, createdAt, _id }` indexes. Search remains bounded and escaped; unanchored name/SKU regex search is intentionally not represented as a misleading text index. Indexes are created idempotently by Mongoose and are verified in the isolated integration database; no production index migration is run automatically.
+
+The API emits structured JSON logs through Pino and pino-http. Each request receives a server-generated internal `X-Request-Id`; a validated incoming identifier is retained only as an external correlation field in logs. Request logs contain method, sanitized path, status and duration but never bodies, query strings, cookies, authorization headers, tokens, passwords or financial payloads. Pino redaction covers credential and cookie fields, and `LOG_LEVEL` controls verbosity. Startup, MongoDB connection failures and graceful shutdown are logged with safe metadata only.
+
+### Production index provisioning
+
+Production application startup disables Mongoose automatic index creation. Before starting application traffic on a new or changed production deployment, configure the production `MONGODB_URI` and run `npm run indexes:provision --workspace server`. This command connects to the configured database and calls each model's idempotent `createIndexes()` operation; it never drops indexes, synchronizes destructively, clears collections or changes documents. Verify the command's reported database name before starting the API. The normal application process then starts with `autoIndex: false` in production. Development and test behavior remains unchanged, and integration setup explicitly creates its indexes in `shree_traders_erp_test`.
+
+Graceful shutdown allows active requests to complete, closes idle connections, disconnects MongoDB, and has a 10-second default forced-termination fallback. Set `SHUTDOWN_TIMEOUT_MS` to a value of at least 1000 milliseconds when deployment topology requires a different grace period.
+
 ## Pricing and invoice assumptions
 
 Product price is server-authoritative. The order API accepts product IDs and quantities; it derives the rate from the current product record to prevent client-side price tampering. Draft edits recalculate from the current server price. Confirmed orders and generated invoices retain their historical line-price snapshots.
@@ -144,14 +158,16 @@ Latest verified results:
 - Backend build: passed
 - Frontend build: passed
 - Domain tests: 6/6 passed
-- Jest backend unit tests: 12/12 passed; compiled `server/dist/domain.js` coverage was 90.9% statements, 78% branches, 91.66% functions and 91.66% lines
+- Jest backend unit tests: 13/13 passed; compiled `server/dist/domain.js` coverage was 90.9% statements, 78% branches, 91.66% functions and 91.66% lines
 - Vitest frontend tests: 11/11 passed; the existing full `client/src` coverage baseline was 16.97% statements, 13.19% branches, 12% functions and 17.76% lines before the focused Phase 7 test
-- Atlas integration tests: 30/30 passed against isolated `shree_traders_erp_test` (including audit, authorization, rollback and OpenAPI checks)
+- Atlas integration tests: 32/32 passed against isolated `shree_traders_erp_test` (including audit, authorization, rollback, OpenAPI, index and request-correlation checks)
 - Excel regression: passed; all seven worksheets, filters, typed cells and formula safety verified
 - UTF-8 source check: passed across 71 source files
 - TypeScript, ESLint and Prettier checks: passed
 - Full audit: current exit code 1 with 18 remaining development-only Jest/glob/minimatch advisories; jsdom/parse5 high findings were remediated
 - Production-only audit: exit code 0, zero vulnerabilities
+
+Phase 8 verification additionally passed the structured-logging redaction tests, backend and frontend TypeScript checks, ESLint, Prettier, UTF-8 validation and `git diff --check`. The client production build completed with Vite after allowing its esbuild subprocess to start.
 
 The current full audit reports development-only Jest/glob/minimatch advisories. `jsdom` was upgraded from 26.1.0 to 29.1.1, resolving the high parse5 path. The Phase 7 Swagger packages introduced no findings, and the production-only audit remains clean. Remaining Jest toolchain upgrades are deferred because the available fixes require an unrelated major compatibility change or unsafe overrides.
 

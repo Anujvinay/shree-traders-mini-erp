@@ -21,24 +21,23 @@ const invoiceItem = new Schema(
   },
   { _id: false },
 );
-export const Invoice = mongoose.model(
-  'Invoice',
-  new Schema(
-    {
-      invoiceNumber: { type: String, unique: true },
-      order: { type: Schema.Types.ObjectId, ref: 'Order', unique: true },
-      issuedAt: { type: Date, default: Date.now },
-      invoiceDate: { type: Date, default: Date.now },
-      subtotal: { type: Number, min: 0 },
-      cgst: { type: Number, min: 0 },
-      sgst: { type: Number, min: 0 },
-      igst: { type: Number, min: 0 },
-      total: { type: Number, min: 0 },
-      amountInWords: String,
-      seller: sellerSnapshot,
-      buyer: buyerSnapshot,
-      items: { type: [invoiceItem], default: [] },
-    },
-    { timestamps: true },
-  ),
+const invoiceSchema = new Schema(
+  {
+    invoiceNumber: { type: String, unique: true },
+    order: { type: Schema.Types.ObjectId, ref: 'Order', unique: true },
+    issuedAt: { type: Date, default: Date.now },
+    invoiceDate: { type: Date, default: Date.now },
+    subtotal: { type: Number, min: 0 },
+    cgst: { type: Number, min: 0 },
+    sgst: { type: Number, min: 0 },
+    igst: { type: Number, min: 0 },
+    total: { type: Number, min: 0 },
+    amountInWords: String,
+    seller: sellerSnapshot,
+    buyer: buyerSnapshot,
+    items: { type: [invoiceItem], default: [] },
+  },
+  { timestamps: true },
 );
+invoiceSchema.index({ issuedAt: -1, _id: 1 });
+export const Invoice = mongoose.model('Invoice', invoiceSchema);

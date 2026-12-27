@@ -14,26 +14,27 @@ const line = new Schema(
   },
   { _id: false },
 );
-export const Order = mongoose.model(
-  'Order',
-  new Schema(
-    {
-      orderNumber: { type: String, unique: true, sparse: true },
-      customer: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
-      lines: { type: [line], validate: (v: unknown[]) => v.length > 0 },
-      placeOfSupply: { type: String, required: true, match: /^\d{2}$/ },
-      shippingStateCode: { type: String, required: true, match: /^\d{2}$/ },
-      status: {
-        type: String,
-        enum: ['draft', 'confirmed', 'invoiced', 'cancelled'],
-        default: 'draft',
-      },
-      subtotal: { type: Number, min: 0 },
-      tax: { type: Number, min: 0 },
-      total: { type: Number, min: 0 },
-      confirmedAt: Date,
-      createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+const orderSchema = new Schema(
+  {
+    orderNumber: { type: String, unique: true, sparse: true },
+    customer: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
+    lines: { type: [line], validate: (v: unknown[]) => v.length > 0 },
+    placeOfSupply: { type: String, required: true, match: /^\d{2}$/ },
+    shippingStateCode: { type: String, required: true, match: /^\d{2}$/ },
+    status: {
+      type: String,
+      enum: ['draft', 'confirmed', 'invoiced', 'cancelled'],
+      default: 'draft',
     },
-    { timestamps: true },
-  ),
+    subtotal: { type: Number, min: 0 },
+    tax: { type: Number, min: 0 },
+    total: { type: Number, min: 0 },
+    confirmedAt: Date,
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: true },
 );
+orderSchema.index({ createdAt: -1, _id: 1 });
+orderSchema.index({ status: 1, createdAt: -1, _id: 1 });
+orderSchema.index({ status: 1, confirmedAt: 1 });
+export const Order = mongoose.model('Order', orderSchema);

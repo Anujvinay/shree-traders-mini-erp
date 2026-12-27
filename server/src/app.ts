@@ -11,6 +11,10 @@ import { registerRoutes } from './routes/api.js';
 import swaggerUi from 'swagger-ui-express';
 import { openApiDocument } from './openapi.js';
 import { swaggerEnabled } from './config/env.js';
+import { pinoHttp } from 'pino-http';
+import type { Request, Response } from 'express';
+import { logger } from './config/logger.js';
+import { requestContext, type CorrelatedRequest } from './middlewares/requestContext.js';
 const jwtSecret =
   process.env.NODE_ENV === 'test'
     ? process.env.JWT_SECRET || 'test-secret-that-is-long-enough'
@@ -18,6 +22,26 @@ const jwtSecret =
 if (process.env.NODE_ENV !== 'test' && jwtSecret.length < 32)
   throw new Error('JWT_SECRET must be at least 32 characters');
 const app = express();
+app.use(requestContext);
+app.use(
+  pinoHttp<Request, Response>({
+    logger,
+    customProps: (req) => {
+      const correlated = req as CorrelatedRequest;
+      return {
+        requestId: correlated.requestId,
+        ...(correlated.externalRequestId
+          ? { externalRequestId: correlated.externalRequestId }
+          : {}),
+        route: req.route?.path || req.path,
+      };
+    },
+    serializers: {
+      req: (req) => ({ method: req.method, path: req.originalUrl?.split('?')[0] }),
+      res: (res) => ({ statusCode: res.statusCode }),
+    },
+  }),
+);
 app.use(helmet());
 const origins = allowedOrigins();
 app.use(

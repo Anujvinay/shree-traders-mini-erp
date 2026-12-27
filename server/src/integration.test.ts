@@ -8,6 +8,7 @@ import bcrypt from 'bcryptjs';
 
 process.env.NODE_ENV = 'test';
 process.env.SWAGGER_ENABLED = 'true';
+process.env.LOG_LEVEL = 'silent';
 const configuredTest = process.env.MONGODB_TEST_URI || '';
 if (!configuredTest) throw new Error('MONGODB_TEST_URI is required for integration tests');
 const testUri = configuredTest;
@@ -41,6 +42,24 @@ before(async () => {
     'shree_traders_erp_test',
     'Refusing to run outside shree_traders_erp_test',
   );
+  await Promise.all([
+    Customer.createIndexes(),
+    Product.createIndexes(),
+    Order.createIndexes(),
+    Invoice.createIndexes(),
+    StockLedger.createIndexes(),
+    OrderAudit.createIndexes(),
+  ]);
+  const [customerIndexes, productIndexes, orderIndexes, invoiceIndexes] = await Promise.all([
+    Customer.collection.indexes(),
+    Product.collection.indexes(),
+    Order.collection.indexes(),
+    Invoice.collection.indexes(),
+  ]);
+  assert.ok(customerIndexes.some((index) => index.name === 'active_1_createdAt_-1__id_1'));
+  assert.ok(productIndexes.some((index) => index.name === 'active_1_stock_1__id_1'));
+  assert.ok(orderIndexes.some((index) => index.name === 'status_1_createdAt_-1__id_1'));
+  assert.ok(invoiceIndexes.some((index) => index.name === 'issuedAt_-1__id_1'));
   await Promise.all([
     User.deleteMany({}),
     Customer.deleteMany({}),
@@ -215,6 +234,31 @@ describe('Phase 7 order audit and API documentation', { concurrency: false }, ()
       Counter.deleteMany({}),
       OrderAudit.deleteMany({}),
     ]);
+  });
+});
+
+describe('Phase 8 request correlation and health', { concurrency: false }, () => {
+  it('returns a validated request ID and does not accept an unsafe incoming identifier', async () => {
+    const supplied = await request(app)
+      .get('/api/health')
+      .set('X-Request-Id', 'phase8-test-01')
+      .expect(200);
+    assert.match(supplied.headers['x-request-id'], /^[0-9a-f-]{36}$/);
+    assert.notEqual(supplied.headers['x-request-id'], 'phase8-test-01');
+    const generated = await request(app)
+      .get('/api/health')
+      .set('X-Request-Id', 'bad id with spaces')
+      .expect(200);
+    assert.match(generated.headers['x-request-id'], /^[0-9a-f-]{36}$/);
+    assert.notEqual(generated.headers['x-request-id'], 'bad id with spaces');
+  });
+
+  it('keeps health responses safe and returns a correlation ID on API errors', async () => {
+    const response = await request(app).get('/api/not-a-real-phase8-route').expect(404);
+    assert.equal(response.body.message, 'API route not found');
+    assert.match(response.headers['x-request-id'], /^[0-9a-f-]{36}$/);
+    assert.equal(JSON.stringify(response.body).includes('MONGODB_URI'), false);
+    assert.equal(JSON.stringify(response.body).includes('JWT_SECRET'), false);
   });
 });
 
