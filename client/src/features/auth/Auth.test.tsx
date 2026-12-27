@@ -12,6 +12,39 @@ afterEach(() => {
 });
 
 describe('Login', () => {
+  it('keeps the password hidden by default and preserves its value when toggled', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Login />);
+
+    const password = screen.getByLabelText('Password');
+    expect(password).toHaveAccessibleName('Password');
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveAttribute('autocomplete', 'current-password');
+
+    await user.type(password, 'SecretPass123');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('SecretPass123');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveValue('SecretPass123');
+  });
+
+  it('does not submit the form when the visibility control is clicked', async () => {
+    globalThis.fetch = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<Login />);
+
+    await user.type(screen.getByLabelText('Work email'), 'user@example.com');
+    await user.type(screen.getByLabelText('Password'), 'SecretPass123');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
   it('shows the server authentication error without exposing implementation details', async () => {
     const NativeRequest = globalThis.Request;
     vi.stubGlobal(
@@ -34,7 +67,7 @@ describe('Login', () => {
     await user.type(screen.getByLabelText('Work email'), 'user@example.com');
     await user.type(screen.getByLabelText('Password'), 'WrongPass123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('Invalid credentials')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials');
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 });
