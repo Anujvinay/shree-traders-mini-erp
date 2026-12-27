@@ -4,6 +4,16 @@ Shree Traders Mini ERP is a full-stack trading operations application for custom
 
 Live deployment: [shree-traders-mini-erp.onrender.com](https://shree-traders-mini-erp.onrender.com)
 
+Repository: [github.com/Anujvinay/shree-traders-mini-erp](https://github.com/Anujvinay/shree-traders-mini-erp)
+
+## Demo video
+
+[Watch the 4-minute 11-second demo video on Google Drive](https://drive.google.com/file/d/1JsH6t9oqN8j4AYkRFoO7CnFaK9k79bs2/view?usp=sharing)
+
+The video is an MP4 in 1920x1080 Full HD with selectable English and Hindi audio tracks and subtitles. It demonstrates Admin and Sales User authentication, the dashboard and charts, customer and product management, sales-order creation and confirmation, GST calculations, inventory deduction and stock ledger history, insufficient-stock rejection, cancellation and stock restoration, order audit history, invoice generation, PDF and Excel exports, and responsive mobile layout.
+
+The video includes selectable English and Hindi audio tracks. Download the original MP4 and open it in VLC Media Player to switch audio tracks and subtitles. Google Drive preview may play only the default English audio track.
+
 ## Technology stack
 
 - Frontend: React 19, TypeScript, React Router, Redux Toolkit, RTK Query, Vite, Tailwind CSS, Lucide, Recharts and Sonner
@@ -90,6 +100,7 @@ These credentials are for local development only. The seed command fails closed 
 
 ## Functional modules and bonuses
 
+- Authentication with secure sessions and Admin/Sales User role-based authorization
 - Customer CRUD with GSTIN/state validation, search and pagination
 - Product CRUD with SKU uniqueness, GST rates, reorder thresholds and protected stock fields
 - Draft sales orders with multiple lines, server-authoritative pricing and quantity editing
@@ -102,7 +113,7 @@ These credentials are for local development only. The seed command fails closed 
 - Dashboard metrics and charts based on actual API data
 - Append-only order audit history with authenticated, chronological pagination
 - Opt-in Swagger UI and OpenAPI JSON at `/api/docs` and `/api/openapi.json`
-- Persisted dark mode by default, accessible light mode, responsive layouts and printable invoice styling
+- Persisted dark mode by default, accessible light mode, responsive layouts with in-container table scrolling and mobile-safe form dialogs, and printable invoice styling
 
 Product prices are server-authoritative. The API derives order rates from the current product record, while confirmed orders and invoices preserve historical rate snapshots. GST is calculated on the server: Madhya Pradesh state code `23` uses CGST/SGST and interstate orders use IGST. Financial values are rounded to two decimal places.
 
@@ -164,14 +175,17 @@ Latest verified local results:
 - Backend and frontend production builds: passed
 - Domain tests: 6/6 passed
 - Jest backend unit tests: 13/13 passed
-- Vitest frontend tests: 20/20 passed
+- Vitest frontend tests: 22/22 passed
 - MongoDB Atlas integration tests: 32/32 passed against isolated `shree_traders_erp_test`
+- Total recorded test executions: 73 (6 domain + 13 Jest backend + 22 Vitest frontend + 32 MongoDB integration)
 - Excel workbook regression: passed, including worksheet contents, typed cells, filters and formula safety
 - UTF-8, TypeScript, ESLint, Prettier and `git diff --check`: passed
 - Production-only audit: exit code 0, zero vulnerabilities
 - Full audit: exit code 1 with 18 documented development-only Jest/glob/minimatch advisories
 
 The repository has no browser E2E harness. Responsive, keyboard and screen-reader verification is performed separately; exact `390x844` and `320x640` viewport checks passed. No complete WCAG or Lighthouse performance claim is made.
+
+The latest independent responsive review accepted the in-container table scrolling, reachable rightmost actions, and mobile form-dialog width, stacking and scrolling fixes. The implementation preserves desktop layout, dark/light themes, modal focus management and body-scroll restoration.
 
 ## Known limitations and security notes
 
