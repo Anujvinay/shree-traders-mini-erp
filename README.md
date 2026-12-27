@@ -7,7 +7,7 @@ Shree Traders Mini ERP is a MERN-style trading operations application covering a
 - Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons, jsPDF and write-excel-file
 - Backend: Node.js, Express, TypeScript and Mongoose 9
 - Data and security: MongoDB Atlas, JWT in secure HttpOnly cookies, bcryptjs, Zod 4, Helmet, CORS and rate limiting
-- Verification: Node test runner, Supertest, TypeScript builds and npm audit
+- Verification: Jest, Vitest/React Testing Library, Node test runner, Supertest, TypeScript builds and npm audit
 
 ## Project structure
 
@@ -122,6 +122,10 @@ Order and invoice numbers use transaction-safe counters with `SO-YYYY-0001` and 
 npm run build --workspace server
 npm run build --workspace client
 npm test --workspace server
+npm run test:unit
+npm run test:frontend
+npm run test:unit -- --coverage
+npm run test:frontend:coverage
 npm run test:integration --workspace server
 npm run test:excel
 npm run check:utf8
@@ -137,22 +141,24 @@ Latest verified results:
 - Backend build: passed
 - Frontend build: passed
 - Domain tests: 6/6 passed
-- Atlas integration tests: 25/25 passed against isolated `shree_traders_erp_test` after the Phase 3B hardening edits
+- Jest backend unit tests: 12/12 passed; compiled `server/dist/domain.js` coverage was 90.9% statements, 78% branches, 91.66% functions and 91.66% lines
+- Vitest frontend tests: 8/8 passed; full `client/src` coverage was 16.97% statements, 13.19% branches, 12% functions and 17.76% lines
+- Atlas integration tests: 27/27 passed against isolated `shree_traders_erp_test`
 - Excel regression: passed; all seven worksheets, filters, typed cells and formula safety verified
-- UTF-8 source check: passed across 70 source files
+- UTF-8 source check: passed across 71 source files
 - TypeScript, ESLint and Prettier checks: passed
 - Full audit: exit code 0, zero vulnerabilities
 - Production-only audit: exit code 0, zero vulnerabilities
 
-The repository includes targeted Excel and UTF-8 regression checks plus ESLint, Prettier and TypeScript gates. A browser E2E harness is not included; browser verification is performed separately during independent review.
+The repository includes Jest backend unit tests, Vitest/React Testing Library frontend tests, targeted Excel and UTF-8 regression checks plus ESLint, Prettier and TypeScript gates. A browser E2E harness is not included; browser verification is performed separately during independent review.
 
 ## Current limitations and future improvements
 
-- No frontend unit/E2E test harness, CI workflow or Swagger/OpenAPI document is included.
+- No browser E2E harness, CI workflow or Swagger/OpenAPI document is included. Frontend unit coverage currently focuses on shared debounce, sorting-header and authentication-error behavior; broader feature-flow coverage remains future work.
 - PDF generation is loaded only when `Download PDF` is selected; the PDF uses jsPDF standard fonts and renders currency as `INR` for reliable encoding.
 - Browser authentication uses secure HttpOnly cookies with origin protection and session invalidation. Production still requires HTTPS, exact trusted origins and a correctly configured reverse proxy.
 - The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.
-- Potential future work includes CI security checks, audit logging, richer order detail actions and formal frontend component tests.
+- Potential future work includes CI security checks, audit logging, richer order detail actions, broader frontend feature-flow coverage and browser automation.
 
 ## Security and repository hygiene
 
