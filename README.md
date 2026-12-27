@@ -49,15 +49,16 @@ Copy-Item server/.env.example server/.env
 
 Configure `server/.env` locally. Never commit this file or print its values.
 
-| Variable           | Purpose                                                           |
-| ------------------ | ----------------------------------------------------------------- |
-| `PORT`             | API port; defaults to `4000`                                      |
-| `NODE_ENV`         | Runtime environment                                               |
-| `MONGODB_URI`      | Development Atlas URI targeting `shree_traders_erp`               |
-| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`             |
-| `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters |
-| `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`          |
-| `CLIENT_ORIGINS`   | Optional comma-separated allowlist for multiple browser origins   |
+| Variable           | Purpose                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `PORT`             | API port; defaults to `4000`                                                         |
+| `NODE_ENV`         | Runtime environment                                                                  |
+| `MONGODB_URI`      | Development Atlas URI targeting `shree_traders_erp`                                  |
+| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`                                |
+| `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters                    |
+| `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`                             |
+| `CLIENT_ORIGINS`   | Optional comma-separated allowlist for multiple browser origins                      |
+| `SWAGGER_ENABLED`  | Set explicitly to `true` to expose `/api/docs` and `/api/openapi.json`; defaults off |
 
 The test suite requires an explicit `MONGODB_TEST_URI` and refuses to clean or test a database whose name is not exactly `shree_traders_erp_test`.
 
@@ -106,6 +107,8 @@ The seed command is disabled when `NODE_ENV=production`; production deployments 
 - Invoice generation, immutable historical snapshots, CGST/SGST versus IGST, amount-in-words, print layout and lazy-loaded client-side A4 PDF download with multi-page wrapping.
 - Excel exports for Customers, Products, Orders (with line items), Inventory and Invoices (with invoice items) honor active filters, retrieve all matching pages up to a safe 10,000-row limit, preserve typed financial/date cells, protect text from formula injection and lazy-load the generator only when requested.
 - Dashboard metrics based on actual current-month sales, order status, top products and low stock.
+- Append-only order audit events for creation, draft edits, confirmation, invoicing and cancellation. Audit reads are authenticated, chronological and paginated; failed transactions do not leave audit events.
+- Opt-in Swagger UI and OpenAPI 3.0 JSON documentation at `/api/docs` and `/api/openapi.json`. Documentation contains no credentials or private records and is disabled unless `SWAGGER_ENABLED=true` is explicitly configured.
 - Responsive enterprise interface with persisted dark mode by default and an accessible light theme alternative.
 
 ## Pricing and invoice assumptions
@@ -142,23 +145,25 @@ Latest verified results:
 - Frontend build: passed
 - Domain tests: 6/6 passed
 - Jest backend unit tests: 12/12 passed; compiled `server/dist/domain.js` coverage was 90.9% statements, 78% branches, 91.66% functions and 91.66% lines
-- Vitest frontend tests: 8/8 passed; full `client/src` coverage was 16.97% statements, 13.19% branches, 12% functions and 17.76% lines
-- Atlas integration tests: 27/27 passed against isolated `shree_traders_erp_test`
+- Vitest frontend tests: 11/11 passed; the existing full `client/src` coverage baseline was 16.97% statements, 13.19% branches, 12% functions and 17.76% lines before the focused Phase 7 test
+- Atlas integration tests: 30/30 passed against isolated `shree_traders_erp_test` (including audit, authorization, rollback and OpenAPI checks)
 - Excel regression: passed; all seven worksheets, filters, typed cells and formula safety verified
 - UTF-8 source check: passed across 71 source files
 - TypeScript, ESLint and Prettier checks: passed
-- Full audit: exit code 0, zero vulnerabilities
+- Full audit: current exit code 1 with 18 remaining development-only Jest/glob/minimatch advisories; jsdom/parse5 high findings were remediated
 - Production-only audit: exit code 0, zero vulnerabilities
+
+The current full audit reports development-only Jest/glob/minimatch advisories. `jsdom` was upgraded from 26.1.0 to 29.1.1, resolving the high parse5 path. The Phase 7 Swagger packages introduced no findings, and the production-only audit remains clean. Remaining Jest toolchain upgrades are deferred because the available fixes require an unrelated major compatibility change or unsafe overrides.
 
 The repository includes Jest backend unit tests, Vitest/React Testing Library frontend tests, targeted Excel and UTF-8 regression checks plus ESLint, Prettier and TypeScript gates. A browser E2E harness is not included; browser verification is performed separately during independent review.
 
 ## Current limitations and future improvements
 
-- No browser E2E harness, CI workflow or Swagger/OpenAPI document is included. Frontend unit coverage currently focuses on shared debounce, sorting-header and authentication-error behavior; broader feature-flow coverage remains future work.
+- No browser E2E harness or CI workflow is included. Swagger/OpenAPI documentation is available only when explicitly enabled; frontend unit coverage still focuses on high-value shared, debounce, sorting-header and authentication-error behavior, with broader feature-flow coverage remaining future work.
 - PDF generation is loaded only when `Download PDF` is selected; the PDF uses jsPDF standard fonts and renders currency as `INR` for reliable encoding.
 - Browser authentication uses secure HttpOnly cookies with origin protection and session invalidation. Production still requires HTTPS, exact trusted origins and a correctly configured reverse proxy.
 - The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.
-- Potential future work includes CI security checks, audit logging, richer order detail actions, broader frontend feature-flow coverage and browser automation.
+- Potential future work includes CI security checks, richer audit filtering, broader frontend feature-flow coverage and browser automation.
 
 ## Security and repository hygiene
 

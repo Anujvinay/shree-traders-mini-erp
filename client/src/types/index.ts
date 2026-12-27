@@ -47,6 +47,22 @@ export type Order = {
   total: number;
   createdAt?: string;
 };
+export type OrderAuditAction =
+  | 'ORDER_CREATED'
+  | 'ORDER_UPDATED'
+  | 'ORDER_CONFIRMED'
+  | 'ORDER_INVOICED'
+  | 'ORDER_CANCELLED';
+export type OrderAudit = {
+  _id: string;
+  order: string;
+  orderNumber?: string;
+  action: OrderAuditAction;
+  actor: { id: string; name: string; email: string; role: Role };
+  previousStatus?: Order['status'];
+  resultingStatus?: Order['status'];
+  createdAt: string;
+};
 export type Invoice = {
   _id: string;
   invoiceNumber: string;

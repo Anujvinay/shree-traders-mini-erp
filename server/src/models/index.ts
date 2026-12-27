@@ -3,6 +3,8 @@ export { Counter } from './counter.js';
 export { Customer } from './customer.js';
 export { Invoice } from './invoice.js';
 export { Order } from './order.js';
+export { OrderAudit, ORDER_AUDIT_ACTIONS } from './orderAudit.js';
+export type { OrderAuditAction } from './orderAudit.js';
 export { Product } from './product.js';
 export { StockLedger } from './stockLedger.js';
 export { User } from './user.js';

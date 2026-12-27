@@ -24,10 +24,17 @@ export const createAuth = (secret: string): RequestHandler =>
         typeof payload.sessionVersion !== 'number'
       )
         return res.status(401).json({ message: 'Invalid token' });
-      const user = await User.findById(payload.id).select('_id role sessionVersion active');
+      const user = await User.findById(payload.id).select(
+        '_id name email role sessionVersion active',
+      );
       if (!user || user.active === false || (user.sessionVersion ?? 0) !== payload.sessionVersion)
         return res.status(401).json({ message: 'Invalid or expired session' });
-      req.user = { id: user.id, role: user.role as Role };
+      req.user = {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role as Role,
+      };
       next();
     } catch {
       return res.status(401).json({ message: 'Invalid or expired token' });

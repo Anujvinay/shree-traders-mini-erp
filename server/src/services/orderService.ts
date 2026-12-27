@@ -12,6 +12,8 @@ import type { orderInput } from '../validators/index.js';
 import { searchQuery } from '../validators/index.js';
 import type { ListQuery } from '../validators/index.js';
 import { nextNumber } from './counterService.js';
+import { appendOrderAudit, listOrderAudits } from './orderAuditService.js';
+import type { AuthUser } from '../types.js';
 export type OrderInput = typeof orderInput._output;
 export type OrderStatus = 'draft' | 'confirmed' | 'invoiced' | 'cancelled';
 export const buildOrderLines = async (input: OrderInput) => {
@@ -38,17 +40,43 @@ export const buildOrderLines = async (input: OrderInput) => {
   });
   return { customer, rawLines, totals: calculateTotals(rawLines, input.placeOfSupply) };
 };
-export const createOrder = async (input: OrderInput, userId: string) => {
+export const createOrder = async (input: OrderInput, actor: AuthUser) => {
   const { customer, rawLines, totals } = await buildOrderLines(input);
-  return Order.create({
-    customer: customer._id,
-    lines: rawLines,
-    placeOfSupply: input.placeOfSupply,
-    shippingStateCode: customer.stateCode,
-    status: 'draft',
-    ...totals,
-    createdBy: userId,
-  });
+  const session = await mongoose.startSession();
+  try {
+    let orderId = '';
+    await session.withTransaction(async () => {
+      const order = (
+        await Order.create(
+          [
+            {
+              customer: customer._id,
+              lines: rawLines,
+              placeOfSupply: input.placeOfSupply,
+              shippingStateCode: customer.stateCode,
+              status: 'draft',
+              ...totals,
+              createdBy: actor.id,
+            },
+          ],
+          { session },
+        )
+      )[0];
+      await appendOrderAudit({
+        orderId: order.id,
+        action: 'ORDER_CREATED',
+        actor,
+        resultingStatus: 'draft',
+        session,
+      });
+      orderId = order.id;
+    });
+    const result = await Order.findById(orderId);
+    if (!result) throw Object.assign(new Error('Order creation failed'), { status: 500 });
+    return result;
+  } finally {
+    await session.endSession();
+  }
 };
 type OrderSort = 'orderNumber' | 'createdAt' | 'total';
 export const listOrders = async (query: ListQuery<OrderSort>, status?: OrderStatus) => {
@@ -68,29 +96,48 @@ export const listOrders = async (query: ListQuery<OrderSort>, status?: OrderStat
   return { data, total, page, limit };
 };
 export const getOrder = (id: string) => Order.findById(id).populate('customer');
-export const editOrder = async (id: string, input: OrderInput) => {
+export const editOrder = async (id: string, input: OrderInput, actor: AuthUser) => {
   const existing = await Order.findById(id);
   if (!existing) throw Object.assign(new Error('Order not found'), { status: 404 });
   if (existing.status !== 'draft')
     throw Object.assign(new Error('Only draft orders can be edited'), { status: 409 });
   const { customer, rawLines, totals } = await buildOrderLines(input);
-  const updated = await Order.findOneAndUpdate(
-    { _id: id, status: 'draft' },
-    {
-      $set: {
-        customer: customer._id,
-        lines: rawLines,
-        placeOfSupply: input.placeOfSupply,
-        shippingStateCode: customer.stateCode,
-        ...totals,
-      },
-    },
-    { returnDocument: 'after', runValidators: true },
-  );
-  if (!updated) throw Object.assign(new Error('Only draft orders can be edited'), { status: 409 });
-  return updated.populate('customer');
+  const session = await mongoose.startSession();
+  try {
+    let updated;
+    await session.withTransaction(async () => {
+      const before = await Order.findOneAndUpdate(
+        { _id: id, status: 'draft' },
+        {
+          $set: {
+            customer: customer._id,
+            lines: rawLines,
+            placeOfSupply: input.placeOfSupply,
+            shippingStateCode: customer.stateCode,
+            ...totals,
+          },
+        },
+        { returnDocument: 'before', runValidators: true, session },
+      );
+      if (!before)
+        throw Object.assign(new Error('Only draft orders can be edited'), { status: 409 });
+      await appendOrderAudit({
+        orderId: id,
+        orderNumber: before.orderNumber ?? undefined,
+        action: 'ORDER_UPDATED',
+        actor,
+        previousStatus: before.status as OrderStatus,
+        resultingStatus: before.status as OrderStatus,
+        session,
+      });
+      updated = await Order.findById(id).session(session).populate('customer');
+    });
+    return updated;
+  } finally {
+    await session.endSession();
+  }
 };
-export const confirmOrder = async (id: string, userId: string) => {
+export const confirmOrder = async (id: string, actor: AuthUser) => {
   const session = await mongoose.startSession();
   try {
     let result;
@@ -120,7 +167,7 @@ export const confirmOrder = async (id: string, userId: string) => {
               balance: deductStock(product.stock, line.quantity),
               reason: 'Order confirmed',
               order: order._id,
-              createdBy: userId,
+              createdBy: actor.id,
             },
           ],
           { session },
@@ -132,6 +179,15 @@ export const confirmOrder = async (id: string, userId: string) => {
         { $set: { orderNumber } },
         { session },
       );
+      await appendOrderAudit({
+        orderId: order.id,
+        orderNumber,
+        action: 'ORDER_CONFIRMED',
+        actor,
+        previousStatus: order.status as OrderStatus,
+        resultingStatus: 'confirmed' as OrderStatus,
+        session,
+      });
       result = await Order.findById(order._id).session(session);
     });
     return result;
@@ -139,7 +195,7 @@ export const confirmOrder = async (id: string, userId: string) => {
     await session.endSession();
   }
 };
-export const cancelOrder = async (id: string, userId: string) => {
+export const cancelOrder = async (id: string, actor: AuthUser) => {
   const session = await mongoose.startSession();
   try {
     let result;
@@ -174,12 +230,21 @@ export const cancelOrder = async (id: string, userId: string) => {
                 balance: restoreStock(product.stock, line.quantity),
                 reason: 'Order cancelled',
                 order: order._id,
-                createdBy: userId,
+                createdBy: actor.id,
               },
             ],
             { session },
           );
         }
+      await appendOrderAudit({
+        orderId: order.id,
+        orderNumber: order.orderNumber ?? undefined,
+        action: 'ORDER_CANCELLED',
+        actor,
+        previousStatus: order.status as OrderStatus,
+        resultingStatus: 'cancelled' as OrderStatus,
+        session,
+      });
       result = { ...order.toObject(), status: 'cancelled' };
     });
     return result;
@@ -187,3 +252,5 @@ export const cancelOrder = async (id: string, userId: string) => {
     await session.endSession();
   }
 };
+
+export { listOrderAudits };

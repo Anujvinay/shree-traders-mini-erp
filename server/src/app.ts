@@ -8,6 +8,9 @@ import { createAuth } from './middlewares/auth.js';
 import { errorHandler } from './middlewares/error.js';
 import { originGuard } from './middlewares/security.js';
 import { registerRoutes } from './routes/api.js';
+import swaggerUi from 'swagger-ui-express';
+import { openApiDocument } from './openapi.js';
+import { swaggerEnabled } from './config/env.js';
 const jwtSecret =
   process.env.NODE_ENV === 'test'
     ? process.env.JWT_SECRET || 'test-secret-that-is-long-enough'
@@ -33,6 +36,24 @@ const loginLimiter = rateLimit({
   message: { message: 'Too many login attempts. Try again later.' },
 });
 registerRoutes(app, createAuth(jwtSecret), jwtSecret, loginLimiter);
+if (swaggerEnabled()) {
+  app.get('/api/openapi.json', (_req, res) => res.json(openApiDocument));
+  app.use(
+    '/api/docs',
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'https:'],
+        },
+      },
+    }),
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument, { explorer: false }),
+  );
+}
 app.use('/api', (_req, res) => res.status(404).json({ message: 'API route not found' }));
 app.use(errorHandler);
 export default app;

@@ -5,7 +5,10 @@ import { amountInWords, isOrderTransitionAllowed } from '../domain.js';
 import { nextNumber } from './counterService.js';
 import { searchQuery } from '../validators/index.js';
 import type { ListQuery } from '../validators/index.js';
-export const createInvoice = async (id: string) => {
+import { appendOrderAudit } from './orderAuditService.js';
+import type { AuthUser } from '../types.js';
+import type { OrderStatus } from './orderService.js';
+export const createInvoice = async (id: string, actor: AuthUser) => {
   const session = await mongoose.startSession();
   try {
     let result;
@@ -67,6 +70,15 @@ export const createInvoice = async (id: string) => {
           { session },
         )
       )[0];
+      await appendOrderAudit({
+        orderId: order.id,
+        orderNumber: order.orderNumber ?? undefined,
+        action: 'ORDER_INVOICED',
+        actor,
+        previousStatus: order.status as OrderStatus,
+        resultingStatus: 'invoiced' as OrderStatus,
+        session,
+      });
     });
     return result;
   } finally {

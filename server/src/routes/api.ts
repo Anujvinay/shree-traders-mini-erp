@@ -114,6 +114,11 @@ export const registerRoutes = (
     auth,
     asyncRoute((req, res) => orders.detail(req, res)),
   );
+  app.get(
+    '/api/orders/:id/audit',
+    auth,
+    asyncRoute((req, res) => orders.audit(req, res)),
+  );
   app.patch(
     '/api/orders/:id',
     auth,

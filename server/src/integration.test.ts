@@ -7,11 +7,12 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 process.env.NODE_ENV = 'test';
+process.env.SWAGGER_ENABLED = 'true';
 const configuredTest = process.env.MONGODB_TEST_URI || '';
 if (!configuredTest) throw new Error('MONGODB_TEST_URI is required for integration tests');
 const testUri = configuredTest;
 const { default: app } = await import('./index.js');
-const { User, Customer, Product, Order, Invoice, StockLedger, Counter } = await import(
+const { User, Customer, Product, Order, Invoice, StockLedger, Counter, OrderAudit } = await import(
   './models.js'
 );
 let adminToken = '',
@@ -48,6 +49,7 @@ before(async () => {
     Invoice.deleteMany({}),
     StockLedger.deleteMany({}),
     Counter.deleteMany({}),
+    OrderAudit.deleteMany({}),
   ]);
   const [admin, sales] = await User.create([
     {
@@ -82,11 +84,141 @@ after(async () => {
     Invoice.deleteMany({}),
     StockLedger.deleteMany({}),
     Counter.deleteMany({}),
+    OrderAudit.deleteMany({}),
   ]);
   await mongoose.disconnect();
 });
 
-describe('P0 Atlas integration', () => {
+describe('Phase 7 order audit and API documentation', { concurrency: false }, () => {
+  it('records lifecycle events with server identity and rolls back failed confirmation audit writes', async () => {
+    const customer = await Customer.create({
+      name: 'Audit Customer',
+      phone: '9000090001',
+      stateCode: '23',
+    });
+    const product = await Product.create({
+      name: 'Audit Product',
+      sku: 'IT-AUDIT-1',
+      price: 1,
+      gstRate: 18,
+      stock: 1000,
+      reorderLevel: 1,
+    });
+    const draft = (
+      await postOrder(salesToken, customer.id, [{ product: product.id, quantity: 1001 }]).expect(
+        201,
+      )
+    ).body as IdRecord;
+    const createdAudit = await OrderAudit.find({ order: draft._id }).lean();
+    assert.deepEqual(
+      createdAudit.map((event) => event.action),
+      ['ORDER_CREATED'],
+    );
+    assert.equal(createdAudit[0]?.actor?.role, 'sales');
+    await request(app).post(`/api/orders/${draft._id}/confirm`).set(auth(salesToken)).expect(409);
+    assert.equal(await OrderAudit.countDocuments({ order: draft._id }), 1);
+
+    await Product.updateOne({ _id: product.id }, { $set: { stock: 1100 } });
+    await request(app).post(`/api/orders/${draft._id}/confirm`).set(auth(salesToken)).expect(200);
+    const confirmed = await OrderAudit.find({ order: draft._id }).sort({ createdAt: 1 }).lean();
+    assert.deepEqual(
+      confirmed.map((event) => event.action),
+      ['ORDER_CREATED', 'ORDER_CONFIRMED'],
+    );
+    assert.equal(confirmed[1]?.previousStatus, 'draft');
+    assert.equal(confirmed[1]?.resultingStatus, 'confirmed');
+  });
+
+  it('protects the audit endpoint and exposes only bounded chronological history', async () => {
+    const customer = await Customer.create({
+      name: 'Audit API Customer',
+      phone: '9000090002',
+      stateCode: '23',
+    });
+    const product = await Product.create({
+      name: 'Audit API Product',
+      sku: 'IT-AUDIT-2',
+      price: 1,
+      gstRate: 5,
+      stock: 100,
+      reorderLevel: 1,
+    });
+    const order = (
+      await postOrder(adminToken, customer.id, [{ product: product.id, quantity: 1 }]).expect(201)
+    ).body as IdRecord;
+    await request(app)
+      .get(`/api/orders/${order._id}/audit?limit=1&page=1`)
+      .set(auth(adminToken))
+      .expect(200)
+      .then((response) => {
+        assert.equal(response.body.total, 1);
+        assert.equal(response.body.data[0].action, 'ORDER_CREATED');
+      });
+    await request(app)
+      .get(`/api/orders/${order._id}/audit?limit=101`)
+      .set(auth(adminToken))
+      .expect(400);
+    await request(app).get(`/api/orders/${order._id}/audit`).expect(401);
+    await request(app).get('/api/orders/not-an-id/audit').set(auth(adminToken)).expect(400);
+    await request(app)
+      .get('/api/orders/000000000000000000000000/audit')
+      .set(auth(adminToken))
+      .expect(404);
+    for (let i = 0; i < 20; i += 1)
+      await request(app)
+        .patch(`/api/orders/${order._id}`)
+        .set(auth(adminToken))
+        .send({
+          customer: customer.id,
+          placeOfSupply: '23',
+          lines: [{ product: product.id, quantity: 1 }],
+        })
+        .expect(200);
+    const secondAuditPage = await request(app)
+      .get(`/api/orders/${order._id}/audit?page=2&limit=20`)
+      .set(auth(adminToken))
+      .expect(200);
+    assert.equal(secondAuditPage.body.total, 21);
+    assert.equal(secondAuditPage.body.page, 2);
+    assert.equal(secondAuditPage.body.data.length, 1);
+  });
+
+  it('serves the documented API only when explicitly enabled and without credentials', async () => {
+    const document = await request(app).get('/api/openapi.json').expect(200);
+    assert.equal(document.body.openapi, '3.0.3');
+    assert.ok(document.body.paths['/orders/{id}/audit']);
+    assert.deepEqual(document.body.components.schemas.ProductCreate.required, [
+      'name',
+      'sku',
+      'price',
+      'gstRate',
+      'reorderLevel',
+    ]);
+    assert.equal(
+      document.body.components.schemas.ProductCreate.properties.openingStock.type,
+      'integer',
+    );
+    assert.deepEqual(document.body.components.schemas.ProductPatch.required, undefined);
+    assert.equal(document.body.components.schemas.ProductPatch.properties.openingStock, undefined);
+    assert.deepEqual(document.body.components.schemas.CustomerPatch.required, undefined);
+    assert.equal(JSON.stringify(document.body).includes('JWT_SECRET'), false);
+    await request(app).get('/api/docs/').expect(200);
+  });
+
+  after(async () => {
+    await Promise.all([
+      Customer.deleteMany({}),
+      Product.deleteMany({}),
+      Order.deleteMany({}),
+      Invoice.deleteMany({}),
+      StockLedger.deleteMany({}),
+      Counter.deleteMany({}),
+      OrderAudit.deleteMany({}),
+    ]);
+  });
+});
+
+describe('P0 Atlas integration', { concurrency: false }, () => {
   it('sorts list resources server-side and rejects unsafe sort parameters', async () => {
     const customers = await Customer.create([
       { name: 'Sort Customer Charlie', phone: '9000010001', stateCode: '23' },
@@ -600,7 +732,7 @@ describe('P0 Atlas integration', () => {
     );
   });
 });
-describe('P2 authentication regression', () => {
+describe('P2 authentication regression', { concurrency: false }, () => {
   it('returns 401 when a valid JWT references a deleted user', async () => {
     const user = await User.create({
       name: 'Stale User',
@@ -678,7 +810,7 @@ describe('P2 authentication regression', () => {
   });
 });
 
-describe('P1 backend integration', () => {
+describe('P1 backend integration', { concurrency: false }, () => {
   it('supports customer and product details, partial customer updates, and protected references', async () => {
     const customer = await Customer.create({
       name: 'P1 Customer',
@@ -943,7 +1075,7 @@ describe('P1 backend integration', () => {
     assert.equal(await Counter.countDocuments({ name: 'index-test-invoice' }), 1);
   });
 });
-describe('P1 dashboard integration', () => {
+describe('P1 dashboard integration', { concurrency: false }, () => {
   it('returns current-month sales, status counts, top products and low stock', async () => {
     const customer = await Customer.create({
       name: 'Dashboard Buyer',

@@ -6,6 +6,7 @@ import type {
   InvoiceSort,
   InventorySort,
   Order,
+  OrderAudit,
   OrderSort,
   Page,
   Product,
@@ -25,7 +26,16 @@ const baseQuery = fetchBaseQuery({
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Auth', 'Dashboard', 'Customers', 'Products', 'Orders', 'Invoices', 'Inventory'],
+  tagTypes: [
+    'Auth',
+    'Dashboard',
+    'Customers',
+    'Products',
+    'Orders',
+    'Invoices',
+    'Inventory',
+    'OrderAudit',
+  ],
   endpoints: (builder) => ({
     login: builder.mutation<Login, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
@@ -161,25 +171,32 @@ export const api = createApi({
       query: (id) => `/orders/${id}`,
       providesTags: ['Orders'],
     }),
+    orderAudit: builder.query<Page<OrderAudit>, { id: string; page?: number; limit?: number }>({
+      query: ({ id, page = 1, limit = 20 }) => ({
+        url: `/orders/${id}/audit`,
+        params: { page, limit },
+      }),
+      providesTags: ['OrderAudit'],
+    }),
     createOrder: builder.mutation<Order, Record<string, unknown>>({
       query: (body) => ({ url: '/orders', method: 'POST', body }),
       invalidatesTags: ['Orders', 'Dashboard'],
     }),
     editOrder: builder.mutation<Order, { id: string; body: Record<string, unknown> }>({
       query: ({ id, body }) => ({ url: `/orders/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['Orders', 'Dashboard'],
+      invalidatesTags: ['Orders', 'Dashboard', 'OrderAudit'],
     }),
     confirmOrder: builder.mutation<Order, string>({
       query: (id) => ({ url: `/orders/${id}/confirm`, method: 'POST' }),
-      invalidatesTags: ['Orders', 'Products', 'Inventory', 'Dashboard'],
+      invalidatesTags: ['Orders', 'Products', 'Inventory', 'Dashboard', 'OrderAudit'],
     }),
     cancelOrder: builder.mutation<Order, string>({
       query: (id) => ({ url: `/orders/${id}/cancel`, method: 'POST' }),
-      invalidatesTags: ['Orders', 'Products', 'Inventory', 'Dashboard'],
+      invalidatesTags: ['Orders', 'Products', 'Inventory', 'Dashboard', 'OrderAudit'],
     }),
     createInvoice: builder.mutation<Invoice, string>({
       query: (id) => ({ url: `/orders/${id}/invoice`, method: 'POST' }),
-      invalidatesTags: ['Orders', 'Invoices', 'Dashboard'],
+      invalidatesTags: ['Orders', 'Invoices', 'Dashboard', 'OrderAudit'],
     }),
     invoices: builder.query<
       Page<Invoice>,
@@ -225,6 +242,7 @@ export const {
   useOrdersQuery,
   useLazyOrdersQuery,
   useOrderQuery,
+  useOrderAuditQuery,
   useCreateOrderMutation,
   useEditOrderMutation,
   useConfirmOrderMutation,

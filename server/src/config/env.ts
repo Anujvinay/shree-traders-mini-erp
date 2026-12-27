@@ -12,3 +12,5 @@ export const allowedOrigins = () => {
     .map((origin) => origin.trim())
     .filter(Boolean);
 };
+
+export const swaggerEnabled = () => process.env.SWAGGER_ENABLED === 'true';
