@@ -1,5 +1,4 @@
 import { errorText } from '../../components/formatters.js';
-/** CustomerDetailPage.tsx */
 import { Link, useParams } from 'react-router-dom';
 import { useCustomerQuery } from '../../services/api.js';
 import { Loading, PageHeader, Panel, StateMessage } from '../../components/ui.js';

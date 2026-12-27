@@ -1,5 +1,4 @@
 import { errorText, money } from '../../components/formatters.js';
-/** InvoiceDetailPage.tsx */
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Printer } from 'lucide-react';

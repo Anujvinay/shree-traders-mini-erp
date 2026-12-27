@@ -9,6 +9,7 @@ export type Customer = {
   gstin?: string;
   stateCode: string;
   active?: boolean;
+  createdAt?: string;
 };
 export type Product = {
   _id: string;
@@ -21,6 +22,7 @@ export type Product = {
   stock: number;
   reorderLevel: number;
   active?: boolean;
+  createdAt?: string;
 };
 export type OrderLine = {
   product: string;
@@ -43,12 +45,14 @@ export type Order = {
   subtotal: number;
   tax: number;
   total: number;
+  createdAt?: string;
 };
 export type Invoice = {
   _id: string;
   invoiceNumber: string;
   order: Order | string;
   issuedAt: string;
+  invoiceDate?: string;
   subtotal: number;
   cgst: number;
   sgst: number;
@@ -60,3 +64,9 @@ export type Invoice = {
   items: Array<OrderLine & { unit?: string }>;
 };
 export type Page<T> = { data: T[]; total: number; page: number; limit: number };
+export type SortOrder = 'asc' | 'desc';
+export type CustomerSort = 'name' | 'createdAt';
+export type ProductSort = 'name' | 'sku' | 'price' | 'stock';
+export type InventorySort = 'name' | 'sku' | 'stock';
+export type OrderSort = 'orderNumber' | 'createdAt' | 'total';
+export type InvoiceSort = 'invoiceNumber' | 'invoiceDate' | 'total';

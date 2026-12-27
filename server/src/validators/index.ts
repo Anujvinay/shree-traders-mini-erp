@@ -8,6 +8,35 @@ export const pageSchema = z.object({
   q: z.string().max(100).default(''),
 });
 export const parsePage = (req: Request) => pageSchema.parse(req.query);
+const sortOrderSchema = z.enum(['asc', 'desc']);
+export type SortOrder = z.infer<typeof sortOrderSchema>;
+export type ListQuery<T extends string> = {
+  page: number;
+  limit: number;
+  q: string;
+  sortBy: T;
+  sortOrder: SortOrder;
+};
+export const parseList = <T extends string>(
+  req: Request,
+  allowed: readonly T[],
+  defaultSortBy: T,
+  defaultSortOrder: SortOrder,
+): ListQuery<T> => {
+  const parsed = pageSchema
+    .extend({ sortBy: z.string().optional(), sortOrder: sortOrderSchema.optional() })
+    .parse(req.query);
+  const sortBy = parsed.sortBy || defaultSortBy;
+  if (!allowed.includes(sortBy as T))
+    throw Object.assign(new Error(`Unsupported sort field: ${parsed.sortBy}`), { status: 400 });
+  return {
+    page: parsed.page,
+    limit: parsed.limit,
+    q: parsed.q,
+    sortBy: sortBy as T,
+    sortOrder: parsed.sortOrder || defaultSortOrder,
+  };
+};
 export const searchQuery = (q: string, fields: string[]) =>
   q ? { $or: fields.map((field) => ({ [field]: { $regex: escapeRegex(q), $options: 'i' } })) } : {};
 export const customerInput = z.object({

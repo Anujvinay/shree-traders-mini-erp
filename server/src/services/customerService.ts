@@ -1,13 +1,16 @@
 import { Customer, Order } from '../models.js';
 import { validateCustomer, customerUpdateInput, searchQuery } from '../validators/index.js';
-export const listCustomers = async (page: number, limit: number, q: string) => {
+import type { ListQuery } from '../validators/index.js';
+type CustomerSort = 'name' | 'createdAt';
+export const listCustomers = async (query: ListQuery<CustomerSort>) => {
+  const { page, limit, q, sortBy, sortOrder } = query;
   const filter = {
     active: true,
     ...searchQuery(q, ['name', 'phone']),
   };
   const [data, total] = await Promise.all([
     Customer.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit),
     Customer.countDocuments(filter),

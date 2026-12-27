@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 import { Customer, Invoice, Order, Product } from '../models.js';
 import { SELLER_STATE_CODE } from '../models.js';
-import { amountInWords } from '../domain.js';
+import { amountInWords, isOrderTransitionAllowed } from '../domain.js';
 import { nextNumber } from './counterService.js';
 import { searchQuery } from '../validators/index.js';
+import type { ListQuery } from '../validators/index.js';
 export const createInvoice = async (id: string) => {
   const session = await mongoose.startSession();
   try {
@@ -12,9 +13,11 @@ export const createInvoice = async (id: string) => {
       const order = await Order.findOneAndUpdate(
         { _id: id, status: 'confirmed' },
         { $set: { status: 'invoiced' } },
-        { returnDocument: 'after', session },
+        { returnDocument: 'before', session },
       );
       if (!order)
+        throw Object.assign(new Error('Only confirmed orders can be invoiced'), { status: 409 });
+      if (!isOrderTransitionAllowed(order.status, 'invoiced'))
         throw Object.assign(new Error('Only confirmed orders can be invoiced'), { status: 409 });
       const invoiceNumber = await nextNumber('invoice', 'INV', session);
       const tax = order.tax || 0;
@@ -70,12 +73,14 @@ export const createInvoice = async (id: string) => {
     await session.endSession();
   }
 };
-export const listInvoices = async (page: number, limit: number, q: string) => {
+type InvoiceSort = 'invoiceNumber' | 'invoiceDate' | 'total' | 'issuedAt';
+export const listInvoices = async (query: ListQuery<InvoiceSort>) => {
+  const { page, limit, q, sortBy, sortOrder } = query;
   const filter = searchQuery(q, ['invoiceNumber']);
   const [data, total] = await Promise.all([
     Invoice.find(filter)
       .populate({ path: 'order', select: 'orderNumber' })
-      .sort({ issuedAt: -1 })
+      .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit),
     Invoice.countDocuments(filter),

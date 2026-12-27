@@ -1,5 +1,4 @@
 import { errorText, money } from '../../components/formatters.js';
-/** DashboardPage.tsx */
 import { useDashboardQuery } from '../../services/api.js';
 import type { Product } from '../../types/index.js';
 import { Badge, Empty, Loading, PageHeader, Panel, StateMessage } from '../../components/ui.js';

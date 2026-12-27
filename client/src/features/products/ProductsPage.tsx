@@ -1,5 +1,4 @@
 import { errorText, money } from '../../components/formatters.js';
-/** ProductsPage.tsx */
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,6 +12,8 @@ import {
 } from '../../services/api.js';
 import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Product, Role } from '../../types/index.js';
+import type { ProductSort, SortOrder } from '../../types/index.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 import {
   Actions,
   Empty,
@@ -25,6 +26,7 @@ import {
   Panel,
   Pagination,
   StateMessage,
+  SortableHeader,
   Toolbar,
   Trash2,
 } from '../../components/ui.js';
@@ -43,7 +45,13 @@ type ProductUpdateValues = Omit<ProductCreateValues, 'sku' | 'openingStock'>;
 export function Products({ role }: { role: Role }) {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const query = useProductsQuery({ limit: 10, page, q });
+  const [sortBy, setSortBy] = useState<ProductSort>();
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const debouncedQ = useDebounce(q);
+  const query = useProductsQuery(
+    { limit: 10, page, q: debouncedQ, sortBy, sortOrder },
+    { skip: q !== debouncedQ },
+  );
   const [fetchProducts] = useLazyProductsQuery();
   const [create, { isLoading: createLoading }] = useCreateProductMutation();
   const [update, { isLoading: updateLoading }] = useUpdateProductMutation();
@@ -61,6 +69,15 @@ export function Products({ role }: { role: Role }) {
     openingStock: 0,
   });
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const changeSort = (field: ProductSort) => {
+    setPage(1);
+    if (sortBy === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
+  };
   const editValues = (p: Product): ProductUpdateValues => ({
     name: p.name,
     description: p.description || '',
@@ -118,7 +135,13 @@ export function Products({ role }: { role: Role }) {
               const excel = await loadExcelExport();
               await excel.downloadProducts(
                 await fetchAllPages((exportPage, limit) =>
-                  fetchProducts({ page: exportPage, limit, q }).unwrap(),
+                  fetchProducts({
+                    page: exportPage,
+                    limit,
+                    q: debouncedQ,
+                    sortBy,
+                    sortOrder,
+                  }).unwrap(),
                 ),
               );
             }}
@@ -131,6 +154,7 @@ export function Products({ role }: { role: Role }) {
               onClick={() => {
                 setEditing(null);
                 setFormError('');
+                setActionError('');
                 setForm({
                   name: '',
                   sku: '',
@@ -149,6 +173,7 @@ export function Products({ role }: { role: Role }) {
           ) : undefined
         }
       />
+      <MutationError message={actionError} />
       <Toolbar
         q={q}
         setQ={(v) => {
@@ -166,11 +191,35 @@ export function Products({ role }: { role: Role }) {
           <table>
             <thead>
               <tr>
-                <th>Product</th>
-                <th>SKU</th>
+                <SortableHeader
+                  label="Product"
+                  field="name"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
+                <SortableHeader
+                  label="SKU"
+                  field="sku"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>GST</th>
-                <th>Stock</th>
-                <th>Price</th>
+                <SortableHeader
+                  label="Stock"
+                  field="stock"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
+                <SortableHeader
+                  label="Price"
+                  field="price"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Actions</th>
               </tr>
             </thead>
@@ -206,7 +255,7 @@ export function Products({ role }: { role: Role }) {
                           className="text-button danger-text"
                           onClick={() => {
                             if (window.confirm(`Deactivate ${p.name}?`))
-                              remove(p._id).catch((error) => window.alert(errorText(error)));
+                              remove(p._id).catch((error) => setActionError(errorText(error)));
                           }}
                         >
                           <Trash2 size={14} />

@@ -1,5 +1,18 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { Customer, Invoice, Order, Page, Product, User } from '../types/index.js';
+import type {
+  Customer,
+  CustomerSort,
+  Invoice,
+  InvoiceSort,
+  InventorySort,
+  Order,
+  OrderSort,
+  Page,
+  Product,
+  ProductSort,
+  SortOrder,
+  User,
+} from '../types/index.js';
 type Login = User;
 const baseQuery = fetchBaseQuery({
   baseUrl: '/api',
@@ -27,10 +40,18 @@ export const api = createApi({
       query: () => '/dashboard',
       providesTags: ['Dashboard', 'Orders', 'Products', 'Customers'],
     }),
-    customers: builder.query<Page<Customer>, { page?: number; limit?: number; q?: string }>({
+    customers: builder.query<
+      Page<Customer>,
+      { page?: number; limit?: number; q?: string; sortBy?: CustomerSort; sortOrder?: SortOrder }
+    >({
       query: (p) => ({
         url: '/customers',
-        params: { page: p.page || 1, limit: p.limit || 10, q: p.q || '' },
+        params: {
+          page: p.page || 1,
+          limit: p.limit || 10,
+          q: p.q || '',
+          ...(p.sortBy ? { sortBy: p.sortBy, sortOrder: p.sortOrder || 'desc' } : {}),
+        },
       }),
       providesTags: ['Customers'],
     }),
@@ -50,10 +71,18 @@ export const api = createApi({
       query: (id) => ({ url: `/customers/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Customers', 'Dashboard'],
     }),
-    products: builder.query<Page<Product>, { page?: number; limit?: number; q?: string }>({
+    products: builder.query<
+      Page<Product>,
+      { page?: number; limit?: number; q?: string; sortBy?: ProductSort; sortOrder?: SortOrder }
+    >({
       query: (p) => ({
         url: '/products',
-        params: { page: p.page || 1, limit: p.limit || 10, q: p.q || '' },
+        params: {
+          page: p.page || 1,
+          limit: p.limit || 10,
+          q: p.q || '',
+          ...(p.sortBy ? { sortBy: p.sortBy, sortOrder: p.sortOrder || 'desc' } : {}),
+        },
       }),
       providesTags: ['Products'],
     }),
@@ -75,7 +104,14 @@ export const api = createApi({
     }),
     inventory: builder.query<
       Page<Product>,
-      { page?: number; limit?: number; q?: string; lowStock?: boolean }
+      {
+        page?: number;
+        limit?: number;
+        q?: string;
+        lowStock?: boolean;
+        sortBy?: InventorySort;
+        sortOrder?: SortOrder;
+      }
     >({
       query: (p) => ({
         url: '/inventory',
@@ -84,6 +120,7 @@ export const api = createApi({
           limit: p.limit || 10,
           q: p.q || '',
           ...(p.lowStock ? { lowStock: 'true' } : {}),
+          ...(p.sortBy ? { sortBy: p.sortBy, sortOrder: p.sortOrder || 'desc' } : {}),
         },
       }),
       providesTags: ['Inventory'],
@@ -99,7 +136,14 @@ export const api = createApi({
     }),
     orders: builder.query<
       Page<Order>,
-      { page?: number; limit?: number; q?: string; status?: string }
+      {
+        page?: number;
+        limit?: number;
+        q?: string;
+        status?: string;
+        sortBy?: OrderSort;
+        sortOrder?: SortOrder;
+      }
     >({
       query: (p) => ({
         url: '/orders',
@@ -108,6 +152,7 @@ export const api = createApi({
           limit: p.limit || 10,
           q: p.q || '',
           ...(p.status ? { status: p.status } : {}),
+          ...(p.sortBy ? { sortBy: p.sortBy, sortOrder: p.sortOrder || 'desc' } : {}),
         },
       }),
       providesTags: ['Orders'],
@@ -136,10 +181,18 @@ export const api = createApi({
       query: (id) => ({ url: `/orders/${id}/invoice`, method: 'POST' }),
       invalidatesTags: ['Orders', 'Invoices', 'Dashboard'],
     }),
-    invoices: builder.query<Page<Invoice>, { page?: number; limit?: number; q?: string }>({
+    invoices: builder.query<
+      Page<Invoice>,
+      { page?: number; limit?: number; q?: string; sortBy?: InvoiceSort; sortOrder?: SortOrder }
+    >({
       query: (p) => ({
         url: '/invoices',
-        params: { page: p.page || 1, limit: p.limit || 10, q: p.q || '' },
+        params: {
+          page: p.page || 1,
+          limit: p.limit || 10,
+          q: p.q || '',
+          ...(p.sortBy ? { sortBy: p.sortBy, sortOrder: p.sortOrder || 'desc' } : {}),
+        },
       }),
       providesTags: ['Invoices'],
     }),

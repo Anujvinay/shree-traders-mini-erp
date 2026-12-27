@@ -1,5 +1,4 @@
 import { errorText } from '../../components/formatters.js';
-/** CustomersPage.tsx */
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,6 +12,8 @@ import {
 } from '../../services/api.js';
 import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Customer, Role } from '../../types/index.js';
+import type { CustomerSort, SortOrder } from '../../types/index.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 import {
   Actions,
   Confirm,
@@ -26,6 +27,7 @@ import {
   Panel,
   Pagination,
   StateMessage,
+  SortableHeader,
   Toolbar,
   Trash2,
 } from '../../components/ui.js';
@@ -41,7 +43,13 @@ type CustomerFormValues = {
 export function Customers({ role }: { role: Role }) {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const query = useCustomersQuery({ limit: 10, page, q });
+  const [sortBy, setSortBy] = useState<CustomerSort>();
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const debouncedQ = useDebounce(q);
+  const query = useCustomersQuery(
+    { limit: 10, page, q: debouncedQ, sortBy, sortOrder },
+    { skip: q !== debouncedQ },
+  );
   const [fetchCustomers] = useLazyCustomersQuery();
   const [create, { isLoading: createLoading }] = useCreateCustomerMutation();
   const [update, { isLoading: updateLoading }] = useUpdateCustomerMutation();
@@ -58,6 +66,15 @@ export function Customers({ role }: { role: Role }) {
     gstin: '',
   });
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const changeSort = (field: CustomerSort) => {
+    setPage(1);
+    if (sortBy === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
+  };
   const editValues = (c: Customer): CustomerFormValues => ({
     name: c.name,
     email: c.email || '',
@@ -98,7 +115,13 @@ export function Customers({ role }: { role: Role }) {
               const excel = await loadExcelExport();
               await excel.downloadCustomers(
                 await fetchAllPages((exportPage, limit) =>
-                  fetchCustomers({ page: exportPage, limit, q }).unwrap(),
+                  fetchCustomers({
+                    page: exportPage,
+                    limit,
+                    q: debouncedQ,
+                    sortBy,
+                    sortOrder,
+                  }).unwrap(),
                 ),
               );
             }}
@@ -111,6 +134,7 @@ export function Customers({ role }: { role: Role }) {
               setEditing(null);
               setForm({ name: '', email: '', phone: '', address: '', stateCode: '23', gstin: '' });
               setFormError('');
+              setActionError('');
               setShow(true);
             }}
           >
@@ -118,6 +142,7 @@ export function Customers({ role }: { role: Role }) {
           </button>
         }
       />
+      <MutationError message={actionError} />
       <Toolbar
         q={q}
         setQ={(v) => {
@@ -135,10 +160,23 @@ export function Customers({ role }: { role: Role }) {
           <table>
             <thead>
               <tr>
-                <th>Name</th>
+                <SortableHeader
+                  label="Name"
+                  field="name"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Contact</th>
                 <th>GSTIN</th>
                 <th>State</th>
+                <SortableHeader
+                  label="Created"
+                  field="createdAt"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Actions</th>
               </tr>
             </thead>
@@ -155,6 +193,9 @@ export function Customers({ role }: { role: Role }) {
                   </td>
                   <td>{c.gstin || '\u2014'}</td>
                   <td>{c.stateCode}</td>
+                  <td>
+                    {c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-IN') : '\u2014'}
+                  </td>
                   <td>
                     <button
                       className="text-button"
@@ -239,7 +280,7 @@ export function Customers({ role }: { role: Role }) {
               setConfirm(null);
             } catch (error) {
               setConfirm(null);
-              window.alert(errorText(error));
+              setActionError(errorText(error));
             }
           }}
         />

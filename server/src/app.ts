@@ -33,5 +33,6 @@ const loginLimiter = rateLimit({
   message: { message: 'Too many login attempts. Try again later.' },
 });
 registerRoutes(app, createAuth(jwtSecret), jwtSecret, loginLimiter);
+app.use('/api', (_req, res) => res.status(404).json({ message: 'API route not found' }));
 app.use(errorHandler);
 export default app;

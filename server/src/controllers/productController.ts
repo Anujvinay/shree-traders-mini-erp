@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import type { AuthRequest } from '../types.js';
-import { idSchema, parsePage } from '../validators/index.js';
+import { idSchema, parseList, parsePage } from '../validators/index.js';
 import {
   createProduct,
   deactivateProduct,
@@ -11,8 +11,13 @@ import {
   ledger,
 } from '../services/productService.js';
 export const list = async (req: AuthRequest, res: Response) => {
-  const { page, limit, q } = parsePage(req);
-  res.json(await listProducts(page, limit, q));
+  const query = parseList(
+    req,
+    ['name', 'sku', 'price', 'stock', 'createdAt'] as const,
+    'createdAt',
+    'desc',
+  );
+  res.json(await listProducts(query));
 };
 export const detail = async (req: AuthRequest, res: Response) => {
   const result = await getProduct(idSchema.parse(req.params.id));
@@ -26,8 +31,8 @@ export const update = async (req: AuthRequest, res: Response) =>
 export const deactivate = async (req: AuthRequest, res: Response) =>
   res.json(await deactivateProduct(idSchema.parse(req.params.id)));
 export const inventory = async (req: AuthRequest, res: Response) => {
-  const { page, limit, q } = parsePage(req);
-  res.json(await listInventory(page, limit, q, req.query.lowStock === 'true'));
+  const query = parseList(req, ['name', 'sku', 'stock'] as const, 'stock', 'asc');
+  res.json(await listInventory(query, req.query.lowStock === 'true'));
 };
 export const stockLedger = async (req: AuthRequest, res: Response) => {
   const { page, limit } = parsePage(req);

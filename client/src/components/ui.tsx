@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
 import { AlertTriangle, Search, Trash2 as TrashIcon, X } from 'lucide-react';
 import { errorText } from './formatters.js';
+import type { SortOrder } from '../types/index.js';
 export const Badge = ({ status }: { status: string }) => (
   <span className={`badge ${status}`}>{status}</span>
 );
@@ -84,6 +85,37 @@ export const Panel = ({
     {children}
   </section>
 );
+export function SortableHeader<T extends string>({
+  label,
+  field,
+  sortBy,
+  sortOrder,
+  onSort,
+}: {
+  label: string;
+  field: T;
+  sortBy?: T;
+  sortOrder: SortOrder;
+  onSort: (field: T) => void;
+}) {
+  const active = sortBy === field;
+  const direction = active ? sortOrder : undefined;
+  return (
+    <th
+      aria-sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
+    >
+      <button
+        type="button"
+        className={`sort-button${active ? ' active' : ''}`}
+        onClick={() => onSort(field)}
+        aria-label={`Sort by ${label}${active ? `, currently ${sortOrder === 'asc' ? 'ascending' : 'descending'}` : ''}`}
+      >
+        {label}
+        <span aria-hidden="true">{active ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ' ↕'}</span>
+      </button>
+    </th>
+  );
+}
 export const Field = ({
   label,
   value,

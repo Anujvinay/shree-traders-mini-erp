@@ -1,14 +1,18 @@
 import mongoose from 'mongoose';
 import { Product, StockLedger, Order } from '../models.js';
 import { productInput, openingStockInput, searchQuery } from '../validators/index.js';
-export const listProducts = async (page: number, limit: number, q: string) => {
+import type { ListQuery } from '../validators/index.js';
+type ProductSort = 'name' | 'sku' | 'price' | 'stock' | 'createdAt';
+type InventorySort = 'name' | 'sku' | 'stock';
+export const listProducts = async (query: ListQuery<ProductSort>) => {
+  const { page, limit, q, sortBy, sortOrder } = query;
   const filter = {
     active: true,
     ...searchQuery(q, ['name', 'sku']),
   };
   const [data, total] = await Promise.all([
     Product.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit),
     Product.countDocuments(filter),
@@ -68,7 +72,8 @@ export const deactivateProduct = async (id: string) => {
   if (!result) throw Object.assign(new Error('Product not found'), { status: 404 });
   return { message: 'Product deactivated' };
 };
-export const listInventory = async (page: number, limit: number, q: string, lowStock: boolean) => {
+export const listInventory = async (query: ListQuery<InventorySort>, lowStock: boolean) => {
+  const { page, limit, q, sortBy, sortOrder } = query;
   const filter = {
     active: true,
     ...searchQuery(q, ['name', 'sku']),
@@ -76,7 +81,10 @@ export const listInventory = async (page: number, limit: number, q: string, lowS
   if (lowStock) Object.assign(filter, { $expr: { $lte: ['$stock', '$reorderLevel'] } });
   const [data, total] = await Promise.all([
     Product.find(filter)
-      .sort({ stock: 1 })
+      .sort({
+        [sortBy === 'name' || sortBy === 'sku' ? sortBy : 'stock']: sortOrder === 'asc' ? 1 : -1,
+        _id: 1,
+      })
       .skip((page - 1) * limit)
       .limit(limit),
     Product.countDocuments(filter),

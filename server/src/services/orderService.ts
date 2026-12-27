@@ -1,8 +1,16 @@
 import mongoose from 'mongoose';
 import { Customer, Order, Product, StockLedger } from '../models.js';
-import { calculateLine, calculateTotals } from '../domain.js';
+import {
+  calculateLine,
+  calculateTotals,
+  deductStock,
+  isOrderTransitionAllowed,
+  restoreStock,
+  restoresStockOnCancellation,
+} from '../domain.js';
 import type { orderInput } from '../validators/index.js';
 import { searchQuery } from '../validators/index.js';
+import type { ListQuery } from '../validators/index.js';
 import { nextNumber } from './counterService.js';
 export type OrderInput = typeof orderInput._output;
 export type OrderStatus = 'draft' | 'confirmed' | 'invoiced' | 'cancelled';
@@ -42,7 +50,9 @@ export const createOrder = async (input: OrderInput, userId: string) => {
     createdBy: userId,
   });
 };
-export const listOrders = async (page: number, limit: number, q: string, status?: OrderStatus) => {
+type OrderSort = 'orderNumber' | 'createdAt' | 'total';
+export const listOrders = async (query: ListQuery<OrderSort>, status?: OrderStatus) => {
+  const { page, limit, q, sortBy, sortOrder } = query;
   const filter = {
     ...searchQuery(q, ['orderNumber']),
     ...(status ? { status } : {}),
@@ -50,7 +60,7 @@ export const listOrders = async (page: number, limit: number, q: string, status?
   const [data, total] = await Promise.all([
     Order.find(filter)
       .populate('customer', 'name phone')
-      .sort({ createdAt: -1 })
+      .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit),
     Order.countDocuments(filter),
@@ -88,15 +98,17 @@ export const confirmOrder = async (id: string, userId: string) => {
       const order = await Order.findOneAndUpdate(
         { _id: id, status: 'draft' },
         { $set: { status: 'confirmed', confirmedAt: new Date() } },
-        { returnDocument: 'after', session },
+        { returnDocument: 'before', session },
       );
       if (!order)
         throw Object.assign(new Error('Order is not a draft or does not exist'), { status: 409 });
+      if (!isOrderTransitionAllowed(order.status, 'confirmed'))
+        throw Object.assign(new Error('Only draft orders can be confirmed'), { status: 409 });
       for (const line of order.lines) {
         const product = await Product.findOneAndUpdate(
           { _id: line.product, stock: { $gte: line.quantity }, active: true },
           { $inc: { stock: -line.quantity } },
-          { returnDocument: 'after', session },
+          { returnDocument: 'before', session },
         );
         if (!product)
           throw Object.assign(new Error('Insufficient stock for ' + line.sku), { status: 409 });
@@ -105,7 +117,7 @@ export const confirmOrder = async (id: string, userId: string) => {
             {
               product: product._id,
               change: -line.quantity,
-              balance: product.stock,
+              balance: deductStock(product.stock, line.quantity),
               reason: 'Order confirmed',
               order: order._id,
               createdBy: userId,
@@ -141,12 +153,16 @@ export const cancelOrder = async (id: string, userId: string) => {
         throw Object.assign(new Error('Only draft or confirmed orders can be cancelled'), {
           status: 409,
         });
-      if (order.status === 'confirmed')
+      if (!isOrderTransitionAllowed(order.status, 'cancelled'))
+        throw Object.assign(new Error('Only draft or confirmed orders can be cancelled'), {
+          status: 409,
+        });
+      if (restoresStockOnCancellation(order.status))
         for (const line of order.lines) {
           const product = await Product.findByIdAndUpdate(
             line.product,
             { $inc: { stock: line.quantity } },
-            { returnDocument: 'after', session },
+            { returnDocument: 'before', session },
           );
           if (!product)
             throw Object.assign(new Error(`Product missing for ${line.sku}`), { status: 409 });
@@ -155,7 +171,7 @@ export const cancelOrder = async (id: string, userId: string) => {
               {
                 product: product._id,
                 change: line.quantity,
-                balance: product.stock,
+                balance: restoreStock(product.stock, line.quantity),
                 reason: 'Order cancelled',
                 order: order._id,
                 createdBy: userId,

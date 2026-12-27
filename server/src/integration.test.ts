@@ -87,6 +87,98 @@ after(async () => {
 });
 
 describe('P0 Atlas integration', () => {
+  it('sorts list resources server-side and rejects unsafe sort parameters', async () => {
+    const customers = await Customer.create([
+      { name: 'Sort Customer Charlie', phone: '9000010001', stateCode: '23' },
+      { name: 'Sort Customer Alpha', phone: '9000010002', stateCode: '23' },
+      { name: 'Sort Customer Bravo', phone: '9000010003', stateCode: '23' },
+    ]);
+    const products = await Product.create([
+      {
+        name: 'Sort Product Low',
+        sku: 'IT-SORT-LOW',
+        price: 10,
+        gstRate: 5,
+        stock: 20,
+        reorderLevel: 1,
+      },
+      {
+        name: 'Sort Product High',
+        sku: 'IT-SORT-HIGH',
+        price: 90,
+        gstRate: 5,
+        stock: 30,
+        reorderLevel: 1,
+      },
+    ]);
+    const customerList = await request(app)
+      .get('/api/customers?q=Sort%20Customer&sortBy=name&sortOrder=asc&limit=2&page=1')
+      .set(auth(adminToken))
+      .expect(200);
+    assert.deepEqual(
+      (customerList.body.data as Array<{ name: string }>).map((item) => item.name),
+      ['Sort Customer Alpha', 'Sort Customer Bravo'],
+    );
+    const customerPageTwo = await request(app)
+      .get('/api/customers?q=Sort%20Customer&sortBy=name&sortOrder=asc&limit=2&page=2')
+      .set(auth(adminToken))
+      .expect(200);
+    assert.deepEqual(
+      (customerPageTwo.body.data as Array<{ name: string }>).map((item) => item.name),
+      ['Sort Customer Charlie'],
+    );
+    const productList = await request(app)
+      .get('/api/products?sortBy=price&sortOrder=desc&limit=2')
+      .set(auth(adminToken))
+      .expect(200);
+    assert.deepEqual(
+      (productList.body.data as Array<{ sku: string }>).slice(0, 2).map((item) => item.sku),
+      ['IT-SORT-HIGH', 'IT-SORT-LOW'],
+    );
+    const inventoryList = await request(app)
+      .get('/api/inventory?sortBy=stock&sortOrder=asc&limit=2')
+      .set(auth(adminToken))
+      .expect(200);
+    assert.equal((inventoryList.body.data as Array<{ sku: string }>)[0].sku, 'IT-SORT-LOW');
+    const orderOne = (
+      await postOrder(adminToken, customers[0].id, [{ product: products[0].id, quantity: 1 }])
+    ).body;
+    const orderTwo = (
+      await postOrder(adminToken, customers[0].id, [{ product: products[1].id, quantity: 1 }])
+    ).body;
+    const orderList = await request(app)
+      .get('/api/orders?sortBy=total&sortOrder=desc&limit=2')
+      .set(auth(adminToken))
+      .expect(200);
+    assert.equal((orderList.body.data as Array<{ _id: string }>)[0]._id, orderTwo._id);
+    await request(app)
+      .post(`/api/orders/${orderOne._id}/confirm`)
+      .set(auth(adminToken))
+      .expect(200);
+    await request(app)
+      .post(`/api/orders/${orderOne._id}/invoice`)
+      .set(auth(adminToken))
+      .expect(201);
+    await request(app)
+      .post(`/api/orders/${orderTwo._id}/confirm`)
+      .set(auth(adminToken))
+      .expect(200);
+    await request(app)
+      .post(`/api/orders/${orderTwo._id}/invoice`)
+      .set(auth(adminToken))
+      .expect(201);
+    const invoiceList = await request(app)
+      .get('/api/invoices?sortBy=total&sortOrder=desc&limit=2')
+      .set(auth(adminToken))
+      .expect(200);
+    const invoiceTotals = invoiceList.body.data as Array<{ total: number }>;
+    assert.equal(invoiceTotals[0].total > invoiceTotals[1].total, true);
+    await request(app).get('/api/customers?sortBy=notAllowed').set(auth(adminToken)).expect(400);
+    await request(app)
+      .get('/api/products?sortBy=price&sortOrder=sideways')
+      .set(auth(adminToken))
+      .expect(400);
+  });
   it('authenticates both roles and enforces Admin-only cancellation', async () => {
     assert.ok(adminToken);
     assert.ok(salesToken);
@@ -577,6 +669,12 @@ describe('P2 authentication regression', () => {
     const response = await request(app).get('/api/auth/me').set(auth(cookie));
     assert.equal(response.status, 401);
     await User.deleteOne({ _id: user._id });
+  });
+
+  it('returns a consistent JSON response for unknown API routes', async () => {
+    const response = await request(app).get('/api/not-a-real-route');
+    assert.equal(response.status, 404);
+    assert.deepEqual(response.body, { message: 'API route not found' });
   });
 });
 

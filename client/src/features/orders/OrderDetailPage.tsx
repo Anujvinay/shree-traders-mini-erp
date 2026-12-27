@@ -1,5 +1,4 @@
 import { errorText, money } from '../../components/formatters.js';
-/** OrderDetailPage.tsx */
 import { Link, useParams } from 'react-router-dom';
 import { useOrderQuery } from '../../services/api.js';
 import type { Role } from '../../types/index.js';

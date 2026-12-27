@@ -25,6 +25,23 @@ export const calculateTotals = (
     igst: interstate ? tax : 0,
   };
 };
+export type StockStatus = 'draft' | 'confirmed' | 'invoiced' | 'cancelled';
+export const deductStock = (stock: number, quantity: number) => {
+  if (!Number.isInteger(quantity) || quantity <= 0)
+    throw new Error('Stock movement quantity must be a positive integer');
+  if (!Number.isFinite(stock) || stock < quantity) throw new Error('Insufficient stock');
+  return stock - quantity;
+};
+export const restoreStock = (stock: number, quantity: number) => {
+  if (!Number.isInteger(quantity) || quantity <= 0)
+    throw new Error('Stock movement quantity must be a positive integer');
+  if (!Number.isFinite(stock) || stock < 0) throw new Error('Stock cannot be negative');
+  return stock + quantity;
+};
+export const isOrderTransitionAllowed = (from: string, to: StockStatus) =>
+  (from === 'draft' && (to === 'confirmed' || to === 'cancelled')) ||
+  (from === 'confirmed' && (to === 'invoiced' || to === 'cancelled'));
+export const restoresStockOnCancellation = (status: string) => status === 'confirmed';
 export const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ones = [
   '',

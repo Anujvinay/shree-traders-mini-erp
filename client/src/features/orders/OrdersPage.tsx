@@ -1,5 +1,4 @@
 import { errorText, money } from '../../components/formatters.js';
-/** OrdersPage.tsx */
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,6 +16,8 @@ import {
 } from '../../services/api.js';
 import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Order, Role } from '../../types/index.js';
+import type { OrderSort, SortOrder } from '../../types/index.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 import {
   Actions,
   Badge,
@@ -30,6 +31,7 @@ import {
   Panel,
   Pagination,
   StateMessage,
+  SortableHeader,
   Trash2,
 } from '../../components/ui.js';
 type OrderForm = {
@@ -42,7 +44,13 @@ export function Orders({ role }: { role: Role }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const query = useOrdersQuery({ limit: 10, page, q, status });
+  const [sortBy, setSortBy] = useState<OrderSort>();
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const debouncedQ = useDebounce(q);
+  const query = useOrdersQuery(
+    { limit: 10, page, q: debouncedQ, status, sortBy, sortOrder },
+    { skip: q !== debouncedQ },
+  );
   const [fetchOrders] = useLazyOrdersQuery();
   const [create, { isLoading: createLoading }] = useCreateOrderMutation();
   const [edit] = useEditOrderMutation();
@@ -52,6 +60,15 @@ export function Orders({ role }: { role: Role }) {
   const [form, setForm] = useState<OrderForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const changeSort = (field: OrderSort) => {
+    setPage(1);
+    if (sortBy === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
+  };
   const customers = useCustomersQuery({ limit: 100 });
   const products = useProductsQuery({ limit: 100 });
   const submit = async (e: FormEvent) => {
@@ -88,7 +105,7 @@ export function Orders({ role }: { role: Role }) {
     try {
       await fn();
     } catch (error) {
-      window.alert(errorText(error));
+      setActionError(errorText(error));
     }
   };
   return (
@@ -102,7 +119,14 @@ export function Orders({ role }: { role: Role }) {
               const excel = await loadExcelExport();
               await excel.downloadOrders(
                 await fetchAllPages((exportPage, limit) =>
-                  fetchOrders({ page: exportPage, limit, q, status }).unwrap(),
+                  fetchOrders({
+                    page: exportPage,
+                    limit,
+                    q: debouncedQ,
+                    status,
+                    sortBy,
+                    sortOrder,
+                  }).unwrap(),
                 ),
               );
             }}
@@ -114,6 +138,7 @@ export function Orders({ role }: { role: Role }) {
             onClick={() => {
               setEditingId(null);
               setFormError('');
+              setActionError('');
               setForm({ customer: '', placeOfSupply: '23', lines: [{ product: '', quantity: 1 }] });
             }}
           >
@@ -121,6 +146,7 @@ export function Orders({ role }: { role: Role }) {
           </button>
         }
       />
+      <MutationError message={actionError} />
       <div className="toolbar">
         <div className="search">
           <Search size={16} />
@@ -155,10 +181,29 @@ export function Orders({ role }: { role: Role }) {
           <table>
             <thead>
               <tr>
-                <th>Order</th>
+                <SortableHeader
+                  label="Order"
+                  field="orderNumber"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Customer</th>
+                <SortableHeader
+                  label="Created"
+                  field="createdAt"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Status</th>
-                <th>Total</th>
+                <SortableHeader
+                  label="Total"
+                  field="total"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Actions</th>
               </tr>
             </thead>
@@ -171,6 +216,9 @@ export function Orders({ role }: { role: Role }) {
                     </Link>
                   </td>
                   <td>{typeof o.customer === 'object' ? o.customer.name : '\u2014'}</td>
+                  <td>
+                    {o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : '\u2014'}
+                  </td>
                   <td>
                     <Badge status={o.status} />
                   </td>

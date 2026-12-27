@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 import { z } from 'zod';
 import type { AuthRequest } from '../types.js';
-import { idSchema, orderInput, parsePage } from '../validators/index.js';
+import { idSchema, orderInput, parseList } from '../validators/index.js';
 import {
   confirmOrder,
   cancelOrder,
@@ -15,12 +15,12 @@ export const create = async (req: AuthRequest, res: Response) => {
   res.status(201).json(await order.populate('customer'));
 };
 export const list = async (req: AuthRequest, res: Response) => {
-  const { page, limit, q } = parsePage(req);
+  const query = parseList(req, ['orderNumber', 'createdAt', 'total'] as const, 'createdAt', 'desc');
   const status =
     typeof req.query.status === 'string'
       ? z.enum(['draft', 'confirmed', 'invoiced', 'cancelled']).parse(req.query.status)
       : undefined;
-  res.json(await listOrders(page, limit, q, status));
+  res.json(await listOrders(query, status));
 };
 export const detail = async (req: AuthRequest, res: Response) => {
   const order = await getOrder(idSchema.parse(req.params.id));

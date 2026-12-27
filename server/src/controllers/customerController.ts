@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import type { AuthRequest } from '../types.js';
-import { parsePage, idSchema } from '../validators/index.js';
+import { parseList, idSchema } from '../validators/index.js';
 import {
   createCustomer,
   deactivateCustomer,
@@ -9,8 +9,8 @@ import {
   updateCustomer,
 } from '../services/customerService.js';
 export const list = async (req: AuthRequest, res: Response) => {
-  const { page, limit, q } = parsePage(req);
-  res.json(await listCustomers(page, limit, q));
+  const query = parseList(req, ['name', 'createdAt'] as const, 'createdAt', 'desc');
+  res.json(await listCustomers(query));
 };
 export const detail = async (req: AuthRequest, res: Response) => {
   const result = await getCustomer(idSchema.parse(req.params.id));

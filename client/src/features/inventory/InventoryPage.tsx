@@ -1,9 +1,10 @@
 import { errorText } from '../../components/formatters.js';
-/** InventoryPage.tsx */
 import { useState } from 'react';
 import { useInventoryQuery, useLazyInventoryQuery, useLedgerQuery } from '../../services/api.js';
 import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Product } from '../../types/index.js';
+import type { InventorySort, SortOrder } from '../../types/index.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 import {
   Empty,
   ExportButton,
@@ -13,6 +14,7 @@ import {
   Panel,
   Pagination,
   StateMessage,
+  SortableHeader,
   Toolbar,
 } from '../../components/ui.js';
 type LedgerRow = {
@@ -28,9 +30,30 @@ export function Inventory() {
   const [low, setLow] = useState(false);
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const query = useInventoryQuery({ limit: 10, page, q, lowStock: low });
+  const [sortBy, setSortBy] = useState<InventorySort>();
+  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+  const debouncedQ = useDebounce(q);
+  const query = useInventoryQuery(
+    {
+      limit: 10,
+      page,
+      q: debouncedQ,
+      lowStock: low,
+      sortBy,
+      sortOrder,
+    },
+    { skip: q !== debouncedQ },
+  );
   const [fetchInventory] = useLazyInventoryQuery();
   const [selected, setSelected] = useState<Product | null>(null);
+  const changeSort = (field: InventorySort) => {
+    setPage(1);
+    if (sortBy === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
+  };
   return (
     <>
       <PageHeader
@@ -42,7 +65,14 @@ export function Inventory() {
               const excel = await loadExcelExport();
               await excel.downloadProducts(
                 await fetchAllPages((exportPage, limit) =>
-                  fetchInventory({ page: exportPage, limit, q, lowStock: low }).unwrap(),
+                  fetchInventory({
+                    page: exportPage,
+                    limit,
+                    q: debouncedQ,
+                    lowStock: low,
+                    sortBy,
+                    sortOrder,
+                  }).unwrap(),
                 ),
               );
             }}
@@ -79,9 +109,27 @@ export function Inventory() {
           <table>
             <thead>
               <tr>
-                <th>Product</th>
-                <th>SKU</th>
-                <th>Current stock</th>
+                <SortableHeader
+                  label="Product"
+                  field="name"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
+                <SortableHeader
+                  label="SKU"
+                  field="sku"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
+                <SortableHeader
+                  label="Current stock"
+                  field="stock"
+                  sortBy={sortBy}
+                  sortOrder={sortOrder}
+                  onSort={changeSort}
+                />
                 <th>Reorder level</th>
                 <th>Ledger</th>
               </tr>
