@@ -4,7 +4,7 @@ Shree Traders Mini ERP is a MERN-style trading operations application covering a
 
 ## Technology stack
 
-- Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons and jsPDF
+- Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons, jsPDF and write-excel-file
 - Backend: Node.js, Express, TypeScript and Mongoose 9
 - Data and security: MongoDB Atlas, JWT, bcryptjs, Zod 4, Helmet, CORS and rate limiting
 - Verification: Node test runner, Supertest, TypeScript builds and npm audit
@@ -97,6 +97,7 @@ These are development fixtures only and must not be reused as production credent
 - Admin-only cancellation with exactly-once stock restoration and compensating ledger entries.
 - Inventory list, low-stock filtering, paginated stock ledger, running balances, order references, users and timestamps.
 - Invoice generation, immutable historical snapshots, CGST/SGST versus IGST, amount-in-words, print layout and lazy-loaded client-side A4 PDF download with multi-page wrapping.
+- Excel exports for Customers, Products, Orders (with line items), Inventory and Invoices (with invoice items) honor active filters, retrieve all matching pages up to a safe 10,000-row limit, preserve typed financial/date cells, protect text from formula injection and lazy-load the generator only when requested.
 - Dashboard metrics based on actual current-month sales, order status, top products and low stock.
 - Responsive enterprise interface with persisted dark mode by default and an accessible light theme alternative.
 
@@ -132,7 +133,7 @@ Frontend automated tests and lint scripts are not configured. Browser verificati
 
 ## Current limitations and future improvements
 
-- No frontend unit/E2E test harness, CI workflow, Swagger/OpenAPI document or data-export feature is included.
+- No frontend unit/E2E test harness, CI workflow or Swagger/OpenAPI document is included.
 - PDF generation is loaded only when `Download PDF` is selected; the PDF uses jsPDF standard fonts and renders currency as `INR` for reliable encoding.
 - Browser authentication uses local storage for this assignment; a production deployment should consider secure HttpOnly cookies and CSRF protection.
 - The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.
