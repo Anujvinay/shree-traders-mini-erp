@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Search, Trash2 as TrashIcon, X } from 'lucide-react';
 import { errorText } from './formatters.js';
 import type { SortOrder } from '../types/index.js';
@@ -17,7 +18,11 @@ export const StateMessage = ({ text, retry }: { text: string; retry?: () => void
     )}
   </div>
 );
-export const Loading = () => <div className="state">Loading&hellip;</div>;
+export const Loading = () => (
+  <div className="state" role="status" aria-live="polite">
+    Loading&hellip;
+  </div>
+);
 export const MutationError = ({ message }: { message?: string }) =>
   message ? <div className="error">{message}</div> : null;
 export const Confirm = ({
@@ -28,22 +33,34 @@ export const Confirm = ({
   message: string;
   onConfirm: () => void;
   onCancel: () => void;
-}) => (
-  <div className="modal-backdrop">
-    <div className="modal">
-      <h3>Confirm action</h3>
-      <p className="muted">{message}</p>
-      <div className="modal-actions">
-        <button className="secondary" onClick={onCancel}>
-          Cancel
-        </button>
-        <button className="danger" onClick={onConfirm}>
-          Continue
-        </button>
+}) => {
+  const titleId = useId();
+  const modalRef = useDialogAccessibility(onCancel);
+  return createPortal(
+    <div className="modal-backdrop">
+      <div
+        ref={modalRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <h3 id={titleId}>Confirm action</h3>
+        <p className="muted">{message}</p>
+        <div className="modal-actions">
+          <button className="secondary" onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="danger" onClick={onConfirm}>
+            Continue
+          </button>
+        </div>
       </div>
-    </div>
-  </div>
-);
+    </div>,
+    document.body,
+  );
+};
 export const PageHeader = ({
   title,
   subtitle,
@@ -186,19 +203,84 @@ export const Modal = ({
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
-}) => (
-  <div className="modal-backdrop">
-    <div className={wide || title.toLowerCase().includes('ledger') ? 'modal modal-wide' : 'modal'}>
-      <div className="panel-head">
-        <h3>{title}</h3>
-        <button className="icon" onClick={onClose} aria-label={`Close ${title}`}>
-          <X size={18} />
-        </button>
+}) => {
+  const titleId = useId();
+  const modalRef = useDialogAccessibility(onClose);
+  return createPortal(
+    <div className="modal-backdrop">
+      <div
+        ref={modalRef}
+        className={wide || title.toLowerCase().includes('ledger') ? 'modal modal-wide' : 'modal'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="panel-head">
+          <h3 id={titleId}>{title}</h3>
+          <button className="icon" onClick={onClose} aria-label={`Close ${title}`}>
+            <X size={18} />
+          </button>
+        </div>
+        {children}
       </div>
-      {children}
-    </div>
-  </div>
-);
+    </div>,
+    document.body,
+  );
+};
+
+function useDialogAccessibility(onClose: () => void) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const modal = modalRef.current;
+    const dialogLayer = modal?.closest('.modal-backdrop');
+    const background = Array.from(document.body.children).filter(
+      (element) => element !== dialogLayer,
+    ) as HTMLElement[];
+    const previousInert = background.map((element) => ({ element, inert: element.inert === true }));
+    background.forEach((element) => {
+      element.inert = true;
+    });
+    const focusable = () =>
+      Array.from(
+        modal?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ) || [],
+      );
+    modal?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])')?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const elements = focusable();
+      if (!elements.length) return;
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousInert.forEach(({ element, inert }) => {
+        element.inert = inert;
+      });
+      if (previous && document.contains(previous)) previous.focus();
+    };
+  }, []);
+  return modalRef;
+}
 export const Pagination = ({
   page,
   total,
@@ -238,7 +320,12 @@ export const Toolbar = ({
   <div className="toolbar">
     <div className="search">
       <Search size={16} aria-hidden="true" />
-      <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={placeholder} />
+      <input
+        value={q}
+        onChange={(event) => setQ(event.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
     </div>
   </div>
 );
@@ -275,7 +362,11 @@ export function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
     </span>
   );
 }
-export const Empty = ({ text }: { text: string }) => <div className="empty">{text}</div>;
+export const Empty = ({ text }: { text: string }) => (
+  <div className="empty" role="status">
+    {text}
+  </div>
+);
 export const NotFound = () => (
   <div className="state">
     <div>

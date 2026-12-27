@@ -22,6 +22,8 @@
     --surface-raised: #1b283c;
     --border: #293548;
     --accent: #3b82f6;
+    --accent-action: #1d4ed8;
+    --accent-link: #93c5fd;
     --text: #f1f5f9;
     --muted: #94a3b8;
     --success: #22c55e;
@@ -45,6 +47,8 @@
     --surface-raised: #f8fafc;
     --border: #d8e0eb;
     --accent: #2563eb;
+    --accent-action: #2563eb;
+    --accent-link: #1d4ed8;
     --text: #152238;
     --muted: #64748b;
     --success: #16a34a;
@@ -116,7 +120,7 @@
   }
   .brand-mark {
     @apply grid h-[42px] w-[42px] place-items-center rounded-[7px] text-sm font-bold;
-    background: var(--accent);
+    background: var(--accent-action);
     color: #fff;
   }
   .brand-mark.small {
@@ -142,8 +146,8 @@
   nav a.active {
     @apply border-l-2 pl-2.5;
     background: #3b82f61a;
-    border-color: var(--accent);
-    color: var(--accent);
+    border-color: var(--accent-link);
+    color: var(--accent-link);
   }
   nav a:hover {
     background: #3b82f60f;
@@ -217,11 +221,11 @@
     @apply inline-flex items-center justify-center gap-2 rounded-[7px] px-4 py-[11px] text-[13px] font-bold;
   }
   .primary {
-    background: var(--accent);
+    background: var(--accent-action);
     color: #fff;
   }
   .primary:hover {
-    background: #2563eb;
+    background: #1e40af;
   }
   .secondary {
     background: var(--surface);
@@ -390,7 +394,7 @@
   }
   .text-button {
     @apply inline-flex items-center gap-[3px] bg-transparent text-xs font-bold;
-    color: var(--accent);
+    color: var(--accent-link);
   }
   .danger-text {
     color: var(--error);

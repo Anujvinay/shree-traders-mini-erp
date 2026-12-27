@@ -64,6 +64,7 @@ export function AppShell({ user, children }: { user: AuthUser; children: React.R
               key={path}
               className={active === path ? 'active' : ''}
               to={`/${path}`}
+              aria-current={active === path ? 'page' : undefined}
               onClick={() => setOpen(false)}
             >
               <Icon size={18} />

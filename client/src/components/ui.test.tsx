@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { SortableHeader } from './ui.js';
+import { describe, expect, it, vi } from 'vitest';
+import { Modal, SortableHeader } from './ui.js';
 
 function SortableHeaderHarness() {
   const [sortBy, setSortBy] = useState<'name' | 'price'>();
@@ -52,5 +52,37 @@ describe('SortableHeader', () => {
       'aria-sort',
       'none',
     );
+  });
+});
+
+describe('Modal accessibility', () => {
+  it('exposes dialog semantics, focuses the dialog and closes on Escape', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <Modal title="Ledger" onClose={onClose}>
+        <button type="button">Inside</button>
+      </Modal>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Ledger' })).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: 'Close Ledger' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('inerts the application background and restores it when closed', () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.append(root);
+    const { unmount } = render(
+      <Modal title="Accessible modal" onClose={vi.fn()}>
+        <button type="button">Inside</button>
+      </Modal>,
+      { container: root },
+    );
+    expect(root.inert).toBe(true);
+    unmount();
+    expect(root.inert).toBe(false);
+    root.remove();
   });
 });
