@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+coverage/
+.local-dev/
+MERN Task - Anuj.pdf
+*.tsbuildinfo
+*.log
+tmp/
+temp/
+.vscode/
+*.dump
+*.bson
