@@ -3,3 +3,12 @@ export const requiredEnv = (name: string) => {
   if (!value) throw new Error(`${name} is required`);
   return value;
 };
+
+export const allowedOrigins = () => {
+  const configured =
+    process.env.CLIENT_ORIGINS || process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  return configured
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+};

@@ -197,6 +197,8 @@ export function Customers({ role }: { role: Role }) {
               value={form.phone}
               onChange={(v) => setForm({ ...form, phone: v })}
               required
+              minLength={7}
+              maxLength={20}
             />
             <Field
               label="Email"
@@ -209,6 +211,7 @@ export function Customers({ role }: { role: Role }) {
               value={form.gstin}
               onChange={(v) => setForm({ ...form, gstin: v.toUpperCase() })}
               maxLength={15}
+              pattern="[0-9]{2}[A-Z0-9]{13}"
             />
             <Field
               label="State code"

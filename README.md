@@ -6,7 +6,7 @@ Shree Traders Mini ERP is a MERN-style trading operations application covering a
 
 - Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons, jsPDF and write-excel-file
 - Backend: Node.js, Express, TypeScript and Mongoose 9
-- Data and security: MongoDB Atlas, JWT, bcryptjs, Zod 4, Helmet, CORS and rate limiting
+- Data and security: MongoDB Atlas, JWT in secure HttpOnly cookies, bcryptjs, Zod 4, Helmet, CORS and rate limiting
 - Verification: Node test runner, Supertest, TypeScript builds and npm audit
 
 ## Project structure
@@ -57,6 +57,7 @@ Configure `server/.env` locally. Never commit this file or print its values.
 | `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`             |
 | `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters |
 | `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`          |
+| `CLIENT_ORIGINS`   | Optional comma-separated allowlist for multiple browser origins   |
 
 The test suite requires an explicit `MONGODB_TEST_URI` and refuses to clean or test a database whose name is not exactly `shree_traders_erp_test`.
 
@@ -91,10 +92,11 @@ Demo logins:
 - Sales User: `sales@shreetraders.in` / `Sales@123`
 
 These are development fixtures only and must not be reused as production credentials.
+The seed command is disabled when `NODE_ENV=production`; production deployments must provision users through an approved operational process.
 
 ## Implemented modules
 
-- JWT authentication with stale-user handling and role-based authorization for Admin and Sales User workflows.
+- JWT authentication in an HttpOnly, SameSite cookie with logout invalidation, stale-user handling and role-based authorization for Admin and Sales User workflows.
 - Customer CRUD, GSTIN/state validation, search and pagination.
 - Product CRUD, unique SKU handling, GST rates, reorder thresholds and protected stock fields.
 - Draft sales orders with multiple lines, server-side pricing and quantity editing.
@@ -135,9 +137,9 @@ Latest verified results:
 - Backend build: passed
 - Frontend build: passed
 - Domain tests: 6/6 passed
-- Atlas integration tests: 22/22 passed against isolated `shree_traders_erp_test`
+- Atlas integration tests: 25/25 passed against isolated `shree_traders_erp_test` after the Phase 3B hardening edits
 - Excel regression: passed; all seven worksheets, filters, typed cells and formula safety verified
-- UTF-8 source check: passed across 68 source files
+- UTF-8 source check: passed across 70 source files
 - TypeScript, ESLint and Prettier checks: passed
 - Full audit: exit code 0, zero vulnerabilities
 - Production-only audit: exit code 0, zero vulnerabilities
@@ -148,10 +150,18 @@ The repository includes targeted Excel and UTF-8 regression checks plus ESLint, 
 
 - No frontend unit/E2E test harness, CI workflow or Swagger/OpenAPI document is included.
 - PDF generation is loaded only when `Download PDF` is selected; the PDF uses jsPDF standard fonts and renders currency as `INR` for reliable encoding.
-- Browser authentication uses local storage for this assignment; a production deployment should consider secure HttpOnly cookies and CSRF protection.
+- Browser authentication uses secure HttpOnly cookies with origin protection and session invalidation. Production still requires HTTPS, exact trusted origins and a correctly configured reverse proxy.
 - The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.
 - Potential future work includes CI security checks, audit logging, richer order detail actions and formal frontend component tests.
 
 ## Security and repository hygiene
+
+### Production deployment security
+
+- Serve the frontend and API over HTTPS. The production session cookie is `Secure`, `HttpOnly`, `SameSite=Lax`, scoped to `/api`, and expires after eight hours.
+- Deploy the frontend and API on the same site (same domain or compatible subdomains) so the SameSite cookie is sent as intended. Configure exact trusted browser origins with `CLIENT_ORIGINS`; do not use a wildcard with credentials.
+- Store `JWT_SECRET` and MongoDB URIs in the deployment secret manager, use unique high-entropy values, rotate them through an approved process and never place them in source, logs or client bundles.
+- Configure `app.set('trust proxy', ...)` only after documenting the actual reverse-proxy topology and trusted hop count. It is intentionally not enabled by default; rate-limit client-IP behavior must be verified during deployment.
+- Do not run the development seed in production. The application does not seed demo accounts automatically, and the seed script now fails closed when `NODE_ENV=production`.
 
 Actual `.env` files, the assignment PDF, internal `.local-dev` review material, screenshots, `node_modules`, build outputs, logs and temporary files are excluded by `.gitignore`. Only `.env.example`, source, tests, manifests, lockfiles and required public documentation belong in Git.

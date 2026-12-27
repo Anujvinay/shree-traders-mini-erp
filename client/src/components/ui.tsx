@@ -92,7 +92,11 @@ export const Field = ({
   required = false,
   disabled = false,
   pattern,
+  minLength,
   maxLength,
+  min,
+  max,
+  step,
 }: {
   label: string;
   value: string;
@@ -101,7 +105,11 @@ export const Field = ({
   required?: boolean;
   disabled?: boolean;
   pattern?: string;
+  minLength?: number;
   maxLength?: number;
+  min?: number;
+  max?: number;
+  step?: number | 'any';
 }) => (
   <label>
     {label}
@@ -112,7 +120,11 @@ export const Field = ({
       required={required}
       disabled={disabled}
       pattern={pattern}
+      minLength={minLength}
       maxLength={maxLength}
+      min={min}
+      max={max}
+      step={step}
     />
   </label>
 );

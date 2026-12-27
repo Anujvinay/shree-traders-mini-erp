@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { z } from 'zod';
-import { stateCodeSchema, escapeRegex } from '../domain.js';
+import { stateCodeSchema, escapeRegex, gstinSchema } from '../domain.js';
 export const idSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
 export const pageSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -19,6 +19,7 @@ export const customerInput = z.object({
   gstin: z
     .string()
     .trim()
+    .refine((value) => !value || gstinSchema.test(value), 'Invalid GSTIN')
     .transform((value) => value || undefined)
     .optional(),
 });

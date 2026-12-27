@@ -16,7 +16,7 @@ const { User, Customer, Product, Order, Invoice, StockLedger, Counter } = await 
 );
 let adminToken = '',
   salesToken = '';
-const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+const auth = (cookie: string) => ({ Cookie: cookie });
 type OrderLineInput = { product: string; quantity: number };
 type IdRecord = { _id: string };
 type OrderNumberRecord = { orderNumber: string };
@@ -65,7 +65,10 @@ before(async () => {
   ]);
   const login = async (email: string, password: string) => {
     const result = await request(app).post('/api/auth/login').send({ email, password });
-    return result.body.token;
+    assert.equal(result.body.token, undefined);
+    const cookie = result.headers['set-cookie']?.[0]?.split(';')[0];
+    assert.ok(cookie, 'Login must set an HttpOnly session cookie');
+    return cookie;
   };
   adminToken = await login(admin.email, 'Admin@123');
   salesToken = await login(sales.email, 'Sales@123');
@@ -513,13 +516,67 @@ describe('P2 authentication regression', () => {
       passwordHash: await bcrypt.hash('Admin@123', 4),
       role: 'admin',
     });
-    const token = (
+    const cookie = (
       await request(app).post('/api/auth/login').send({ email: user.email, password: 'Admin@123' })
-    ).body.token as string;
+    ).headers['set-cookie']?.[0]?.split(';')[0] as string;
     await User.deleteOne({ _id: user._id });
-    const response = await request(app).get('/api/auth/me').set(auth(token));
+    const response = await request(app).get('/api/auth/me').set(auth(cookie));
     assert.equal(response.status, 401);
-    assert.equal(response.body.message, 'Session user no longer exists');
+    assert.equal(response.body.message, 'Invalid or expired session');
+  });
+
+  it('uses HttpOnly cookies and invalidates sessions on logout', async () => {
+    const loginResponse = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'integration-admin@shreetraders.in', password: 'Admin@123' });
+    const cookie = loginResponse.headers['set-cookie']?.[0] || '';
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Lax/);
+    assert.match(cookie, /Path=\/api/);
+    assert.equal(loginResponse.body.token, undefined);
+    await request(app)
+      .post('/api/auth/logout')
+      .set({ Cookie: cookie.split(';')[0] })
+      .expect(204);
+    await request(app)
+      .get('/api/auth/me')
+      .set({ Cookie: cookie.split(';')[0] })
+      .expect(401);
+    const replacement = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'integration-admin@shreetraders.in', password: 'Admin@123' });
+    adminToken = replacement.headers['set-cookie']?.[0]?.split(';')[0] || '';
+    assert.ok(adminToken);
+  });
+
+  it('rejects untrusted origins for authentication mutations', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .set('Origin', 'https://attacker.example')
+      .send({ email: 'integration-admin@shreetraders.in', password: 'Admin@123' });
+    assert.equal(response.status, 403);
+    assert.equal(response.body.message, 'Untrusted request origin');
+  });
+
+  it('rejects malformed and disabled sessions without exposing authentication details', async () => {
+    await request(app).get('/api/auth/me').set(auth('st_session=not-a-jwt')).expect(401);
+    await request(app).get('/api/auth/me').set(auth('st_session=%E0%A4%A')).expect(401);
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${adminToken}`).expect(401);
+    const user = await User.create({
+      name: 'Disabled User',
+      email: 'disabled-user@shreetraders.in',
+      passwordHash: await bcrypt.hash('Admin@123', 4),
+      role: 'sales',
+    });
+    const loginResponse = await request(app)
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'Admin@123' })
+      .expect(200);
+    const cookie = loginResponse.headers['set-cookie']?.[0]?.split(';')[0] || '';
+    await User.updateOne({ _id: user._id }, { $set: { active: false } });
+    const response = await request(app).get('/api/auth/me').set(auth(cookie));
+    assert.equal(response.status, 401);
+    await User.deleteOne({ _id: user._id });
   });
 });
 

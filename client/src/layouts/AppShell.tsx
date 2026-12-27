@@ -13,7 +13,7 @@ import {
   FileText,
   ShieldCheck,
 } from 'lucide-react';
-import { api } from '../services/api.js';
+import { api, useLogoutMutation } from '../services/api.js';
 import { ThemeToggle } from '../app/theme.js';
 import type { AuthUser } from '../features/auth/Auth.js';
 
@@ -29,10 +29,13 @@ export function AppShell({ user, children }: { user: AuthUser; children: React.R
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const [logoutRequest] = useLogoutMutation();
   const location = useLocation();
   const active = location.pathname.split('/')[1] || 'dashboard';
-  const logout = () => {
-    localStorage.removeItem('st_token');
+  const logout = async () => {
+    await logoutRequest()
+      .unwrap()
+      .catch(() => undefined);
     dispatch(api.util.resetApiState());
     navigate('/login', { replace: true });
   };

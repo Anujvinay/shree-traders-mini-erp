@@ -1,6 +1,8 @@
 import type { Express } from 'express';
 import { asyncRoute, allow } from '../middlewares/auth.js';
-import { loginController, meController } from '../controllers/authController.js';
+import { loginController, logoutController, meController } from '../controllers/authController.js';
+import type { RequestHandler } from 'express';
+import mongoose from 'mongoose';
 import * as customers from '../controllers/customerController.js';
 import * as products from '../controllers/productController.js';
 import * as orders from '../controllers/orderController.js';
@@ -10,16 +12,28 @@ export const registerRoutes = (
   app: Express,
   auth: ReturnType<typeof asyncRoute>,
   secret: string,
+  loginLimiter: RequestHandler,
 ) => {
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/health', (_req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    return res
+      .status(ready ? 200 : 503)
+      .json({ ok: ready, database: ready ? 'ready' : 'unavailable' });
+  });
   app.post(
     '/api/auth/login',
+    loginLimiter,
     asyncRoute((req, res) => loginController(req, res, secret)),
   );
   app.get(
     '/api/auth/me',
     auth,
     asyncRoute((req, res) => meController(req, res)),
+  );
+  app.post(
+    '/api/auth/logout',
+    auth,
+    asyncRoute((req, res) => logoutController(req, res)),
   );
   app.get(
     '/api/customers',

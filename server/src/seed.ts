@@ -2,6 +2,8 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { User, Product, Customer, StockLedger } from './models.js';
+if (process.env.NODE_ENV === 'production')
+  throw new Error('The development seed is disabled when NODE_ENV=production');
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error('MONGODB_URI is required');
 const users = [

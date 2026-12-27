@@ -288,6 +288,8 @@ export function Orders({ role }: { role: Role }) {
                     })
                   }
                   required
+                  min={1}
+                  step={1}
                 />
                 <button
                   type="button"

@@ -1,11 +1,10 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { Customer, Invoice, Order, Page, Product, User } from '../types/index.js';
-type Login = { token: string; user: User };
+type Login = User;
 const baseQuery = fetchBaseQuery({
   baseUrl: '/api',
+  credentials: 'include',
   prepareHeaders: (headers) => {
-    const token = localStorage.getItem('st_token');
-    if (token) headers.set('authorization', `Bearer ${token}`);
     headers.set('content-type', 'application/json');
     return headers;
   },
@@ -17,6 +16,10 @@ export const api = createApi({
   endpoints: (builder) => ({
     login: builder.mutation<Login, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
+      invalidatesTags: ['Auth'],
+    }),
+    logout: builder.mutation<void, void>({
+      query: () => ({ url: '/auth/logout', method: 'POST' }),
       invalidatesTags: ['Auth'],
     }),
     me: builder.query<User, void>({ query: () => '/auth/me', providesTags: ['Auth'] }),
@@ -148,6 +151,7 @@ export const api = createApi({
 });
 export const {
   useLoginMutation,
+  useLogoutMutation,
   useMeQuery,
   useDashboardQuery,
   useCustomersQuery,

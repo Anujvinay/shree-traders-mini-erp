@@ -252,6 +252,8 @@ export function Products({ role }: { role: Role }) {
                 value={String(form.price)}
                 onChange={(v) => setForm({ ...form, price: Number(v) })}
                 required
+                min={0}
+                step={0.01}
               />
               <label>
                 Unit
@@ -283,6 +285,8 @@ export function Products({ role }: { role: Role }) {
                 value={String(form.reorderLevel)}
                 onChange={(v) => setForm({ ...form, reorderLevel: Number(v) })}
                 required
+                min={0}
+                step={1}
               />
             </div>
             {!editing && (
@@ -291,6 +295,8 @@ export function Products({ role }: { role: Role }) {
                 type="number"
                 value={String(form.openingStock)}
                 onChange={(v) => setForm({ ...form, openingStock: Number(v) })}
+                min={0}
+                step={1}
               />
             )}
             <Actions onClose={() => setShow(false)} loading={createLoading || updateLoading} />
