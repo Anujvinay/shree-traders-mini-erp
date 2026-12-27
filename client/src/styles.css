@@ -459,16 +459,19 @@
   }
   .modal {
     @apply max-h-[calc(100dvh-2.5rem)] w-[470px] max-w-full overflow-y-auto rounded-xl p-6;
+    width: min(470px, calc(100vw - 2.5rem));
+    min-width: 0;
     box-shadow: 0 20px 70px #02061740;
   }
   .modal-wide {
     @apply w-[min(760px,92vw)] max-w-full;
+    width: min(760px, calc(100vw - 2.5rem));
   }
   .modal .panel-head {
     @apply px-0 pb-2;
   }
   .modal-actions {
-    @apply mt-[22px] flex justify-end gap-2.5;
+    @apply mt-[22px] flex flex-wrap justify-end gap-2.5;
   }
   .icon {
     @apply rounded bg-transparent p-[5px];
@@ -672,6 +675,15 @@
   }
   .theme-toggle span {
     @apply hidden;
+  }
+}
+
+@media (max-width: 600px) {
+  .modal .form-row {
+    @apply flex-col gap-0;
+  }
+  .modal .form-row .text-button {
+    @apply self-start;
   }
 }
 
