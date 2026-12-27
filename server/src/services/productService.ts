@@ -1,12 +1,10 @@
 import mongoose from 'mongoose';
 import { Product, StockLedger, Order } from '../models.js';
-import { productInput, openingStockInput } from '../validators/index.js';
+import { productInput, openingStockInput, searchQuery } from '../validators/index.js';
 export const listProducts = async (page: number, limit: number, q: string) => {
   const filter = {
     active: true,
-    ...(q
-      ? { $or: [{ name: { $regex: q, $options: 'i' } }, { sku: { $regex: q, $options: 'i' } }] }
-      : {}),
+    ...searchQuery(q, ['name', 'sku']),
   };
   const [data, total] = await Promise.all([
     Product.find(filter)
@@ -73,9 +71,7 @@ export const deactivateProduct = async (id: string) => {
 export const listInventory = async (page: number, limit: number, q: string, lowStock: boolean) => {
   const filter = {
     active: true,
-    ...(q
-      ? { $or: [{ name: { $regex: q, $options: 'i' } }, { sku: { $regex: q, $options: 'i' } }] }
-      : {}),
+    ...searchQuery(q, ['name', 'sku']),
   };
   if (lowStock) Object.assign(filter, { $expr: { $lte: ['$stock', '$reorderLevel'] } });
   const [data, total] = await Promise.all([
@@ -88,19 +84,33 @@ export const listInventory = async (page: number, limit: number, q: string, lowS
   return { data, total, page, limit };
 };
 export const ledger = async (productId: string, page: number, limit: number, reason?: string) => {
-  const entries = await StockLedger.find({ product: productId })
-    .sort({ createdAt: 1, _id: 1 })
-    .populate('order', 'orderNumber')
-    .populate('createdBy', 'name email');
-  let balance = 0;
-  const rows = entries.map((entry) => ({
-    ...entry.toObject(),
-    runningBalance: (balance += entry.change),
-  }));
-  const filtered = reason ? rows.filter((entry) => entry.reason === reason) : rows;
+  const [result] = await StockLedger.aggregate([
+    { $match: { product: new mongoose.Types.ObjectId(productId) } },
+    {
+      $setWindowFields: {
+        partitionBy: '$product',
+        sortBy: { createdAt: 1, _id: 1 },
+        output: {
+          runningBalance: { $sum: '$change', window: { documents: ['unbounded', 'current'] } },
+        },
+      },
+    },
+    ...(reason ? [{ $match: { reason } }] : []),
+    {
+      $facet: {
+        data: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+        meta: [{ $count: 'total' }],
+      },
+    },
+  ]);
+  const rows = result?.data || [];
+  await StockLedger.populate(rows, [
+    { path: 'order', select: 'orderNumber' },
+    { path: 'createdBy', select: 'name email' },
+  ]);
   return {
-    data: filtered.slice((page - 1) * limit, page * limit),
-    total: filtered.length,
+    data: rows,
+    total: result?.meta?.[0]?.total || 0,
     page,
     limit,
   };

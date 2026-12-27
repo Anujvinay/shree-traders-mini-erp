@@ -6,8 +6,10 @@ type ExportColumn<T> = Column<T>;
 type ExportSheet = Sheet<FileContent>;
 
 const safeText = (value: unknown): string => {
-  const text = String(value ?? '');
-  return /^[=+\-@]/.test(text) ? `'${text}` : text;
+  // Every text column below explicitly serializes cells with `type: String`.
+  // write-excel-file writes those cells as shared strings, not formulas, so
+  // preserving the user's text avoids corrupting legitimate leading characters.
+  return String(value ?? '');
 };
 const header = (value: string) => ({
   value,
@@ -52,6 +54,7 @@ const dateColumn = <T>(
 const sheet = <T>(name: string, objects: T[], columns: ExportColumn<T>[]): ExportSheet => ({
   sheet: name,
   data: mapObjectsToDataRows(objects, columns),
+  columns,
   autoFilter: true,
   stickyRowsCount: 1,
   showGridLines: false,
@@ -69,8 +72,12 @@ const downloadBlob = (blob: Blob, filename: string) => {
 };
 
 export async function downloadWorkbook(sheets: ExportSheet[], filename: string) {
-  const blob = await writeXlsxFile(sheets, { fontFamily: 'Arial', fontSize: 10 }).toBlob();
+  const blob = await buildWorkbook(sheets);
   downloadBlob(blob, filename);
+}
+
+export async function buildWorkbook(sheets: ExportSheet[]): Promise<Blob> {
+  return writeXlsxFile(sheets, { fontFamily: 'Arial', fontSize: 10, worker: false }).toBlob();
 }
 
 export const customerSheet = (rows: Customer[]) =>

@@ -33,5 +33,9 @@ export default tseslint.config(
     files: ['server/src/**/*.test.ts'],
     rules: { '@typescript-eslint/no-explicit-any': 'warn' },
   },
+  {
+    files: ['scripts/**/*.{js,mjs,ts}'],
+    languageOptions: { globals: globals.node },
+  },
   eslintConfigPrettier,
 );

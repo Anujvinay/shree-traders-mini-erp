@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Customer, Order, Product, StockLedger } from '../models.js';
 import { calculateLine, calculateTotals } from '../domain.js';
 import type { orderInput } from '../validators/index.js';
+import { searchQuery } from '../validators/index.js';
 import { nextNumber } from './counterService.js';
 export type OrderInput = typeof orderInput._output;
 export type OrderStatus = 'draft' | 'confirmed' | 'invoiced' | 'cancelled';
@@ -43,7 +44,7 @@ export const createOrder = async (input: OrderInput, userId: string) => {
 };
 export const listOrders = async (page: number, limit: number, q: string, status?: OrderStatus) => {
   const filter = {
-    ...(q ? { orderNumber: { $regex: q, $options: 'i' } } : {}),
+    ...searchQuery(q, ['orderNumber']),
     ...(status ? { status } : {}),
   };
   const [data, total] = await Promise.all([

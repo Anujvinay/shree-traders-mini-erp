@@ -16,13 +16,18 @@ server/src/
   routes/          route registration and middleware composition
   controllers/     HTTP parsing and response handling
   services/        business logic, persistence and transaction boundaries
-  models.ts        Mongoose schemas and indexes
+  models/          feature-specific Mongoose schemas and indexes
+  models.ts        compatibility export barrel
   domain.ts        GST, money and amount-in-words calculations
 client/src/
-  app/             Redux store
-  services/        RTK Query API contract and cache tags
+  app/             Redux store and theme provider
+  features/        dashboard, customers, products, orders, inventory and invoices
+  components/      shared UI primitives and formatters
+  layouts/         authenticated application shell and navigation
+  services/        RTK Query, PDF, Excel and export pagination utilities
+  styles/          base, component, responsive/print, theme and remediation CSS
   types/           shared frontend types
-  App.tsx          routed application shell and ERP views
+  App.tsx          routed application composition
 ```
 
 Business logic is kept in backend services rather than route handlers. Stock-changing operations, order confirmation, cancellation, invoice creation and sequence generation use transactional service boundaries.
@@ -116,6 +121,11 @@ npm run build --workspace server
 npm run build --workspace client
 npm test --workspace server
 npm run test:integration --workspace server
+npm run test:excel
+npm run check:utf8
+npm run typecheck
+npm run lint
+npm run format:check
 npm audit --json
 npm audit --omit=dev --json
 ```
@@ -124,12 +134,15 @@ Latest verified results:
 
 - Backend build: passed
 - Frontend build: passed
-- Domain tests: 5/5 passed
+- Domain tests: 6/6 passed
 - Atlas integration tests: 22/22 passed against isolated `shree_traders_erp_test`
+- Excel regression: passed; all seven worksheets, filters, typed cells and formula safety verified
+- UTF-8 source check: passed across 68 source files
+- TypeScript, ESLint and Prettier checks: passed
 - Full audit: exit code 0, zero vulnerabilities
 - Production-only audit: exit code 0, zero vulnerabilities
 
-Frontend automated tests and lint scripts are not configured. Browser verification is performed separately during independent review; this repository does not claim automated frontend E2E coverage.
+The repository includes targeted Excel and UTF-8 regression checks plus ESLint, Prettier and TypeScript gates. A browser E2E harness is not included; browser verification is performed separately during independent review.
 
 ## Current limitations and future improvements
 

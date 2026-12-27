@@ -1,0 +1,143 @@
+/* Final targeted UI remediation */
+.logo {
+  color: var(--text);
+}
+.search input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.row-actions {
+  white-space: nowrap;
+}
+.row-actions .text-button {
+  display: inline-flex;
+  margin-right: 8px;
+}
+.badge.invoiced {
+  background: #3b82f61a;
+  color: var(--accent);
+}
+.snapshot:empty::after {
+  content: 'No orders yet';
+  display: block;
+  padding: 48px 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.modal-wide {
+  width: min(760px, 92vw);
+  max-width: 92vw;
+}
+.modal-wide table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.ledger-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.ledger-scroll table {
+  min-width: 700px;
+}
+@media (max-width: 800px) {
+  .modal-wide {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
+  .ledger-scroll table {
+    min-width: 700px;
+  }
+}
+@media print {
+  html,
+  body,
+  #root,
+  .app,
+  .content,
+  .page,
+  .invoice-print,
+  .panel {
+    background: #fff !important;
+    color: #152238 !important;
+  }
+  .invoice-print {
+    color: #152238 !important;
+  }
+  .invoice-print .panel {
+    border: 1px solid #cbd5e1 !important;
+  }
+  .invoice-print .panel-head {
+    border-bottom: 1px solid #cbd5e1 !important;
+  }
+  .invoice-print table {
+    border-collapse: collapse;
+    color: #152238 !important;
+  }
+  .invoice-print th {
+    background: #f8fafc !important;
+    color: #334155 !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+  .invoice-print td {
+    color: #152238 !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+  .invoice-print .muted,
+  .invoice-print .words {
+    color: #475569 !important;
+  }
+  .invoice-print .totals .grand {
+    color: #152238 !important;
+    border-top-color: #cbd5e1 !important;
+  }
+  .invoice-print .invoice-grid {
+    color: #334155 !important;
+  }
+  .invoice-print .invoice-grid b {
+    color: #152238 !important;
+  }
+  .invoice-print h1,
+  .invoice-print h2,
+  .invoice-print h3,
+  .page h1 {
+    color: #152238 !important;
+  }
+}
+.page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.export-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.export-action .error {
+  margin: 0;
+  font-size: 11px;
+}
+.export-action button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.invoice-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.invoice-actions .error {
+  margin: 0;
+  font-size: 11px;
+}
+.invoice-actions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

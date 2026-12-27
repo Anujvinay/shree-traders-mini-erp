@@ -3,6 +3,7 @@ import { Customer, Invoice, Order, Product } from '../models.js';
 import { SELLER_STATE_CODE } from '../models.js';
 import { amountInWords } from '../domain.js';
 import { nextNumber } from './counterService.js';
+import { searchQuery } from '../validators/index.js';
 export const createInvoice = async (id: string) => {
   const session = await mongoose.startSession();
   try {
@@ -70,7 +71,7 @@ export const createInvoice = async (id: string) => {
   }
 };
 export const listInvoices = async (page: number, limit: number, q: string) => {
-  const filter = q ? { invoiceNumber: { $regex: q, $options: 'i' } } : {};
+  const filter = searchQuery(q, ['invoiceNumber']);
   const [data, total] = await Promise.all([
     Invoice.find(filter)
       .populate({ path: 'order', select: 'orderNumber' })

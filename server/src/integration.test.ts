@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import request from 'supertest';
+import type { Response } from 'supertest';
 import assert from 'node:assert/strict';
 import { before, after, describe, it } from 'node:test';
 import mongoose from 'mongoose';
@@ -16,8 +17,17 @@ const { User, Customer, Product, Order, Invoice, StockLedger, Counter } = await 
 let adminToken = '',
   salesToken = '';
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
-const postOrder = (token: string, customer: string, lines: any[], placeOfSupply = '23') =>
-  request(app).post('/api/orders').set(auth(token)).send({ customer, placeOfSupply, lines });
+type OrderLineInput = { product: string; quantity: number };
+type IdRecord = { _id: string };
+type OrderNumberRecord = { orderNumber: string };
+type InvoiceNumberRecord = { invoiceNumber?: string | null };
+
+const postOrder = (
+  token: string,
+  customer: string,
+  lines: OrderLineInput[],
+  placeOfSupply = '23',
+) => request(app).post('/api/orders').set(auth(token)).send({ customer, placeOfSupply, lines });
 
 before(async () => {
   assert.ok(
@@ -229,8 +239,8 @@ describe('P0 Atlas integration', () => {
       request(app).post(`/api/orders/${order._id}/confirm`).set(auth(adminToken)),
       request(app).post(`/api/orders/${order._id}/confirm`).set(auth(adminToken)),
     ]);
-    assert.equal(results.filter((x: any) => x.status === 200).length, 1);
-    assert.equal(results.filter((x: any) => x.status === 409).length, 1);
+    assert.equal(results.filter((x: Response) => x.status === 200).length, 1);
+    assert.equal(results.filter((x: Response) => x.status === 409).length, 1);
     assert.equal((await Product.findById(product.id))!.stock, 0);
     assert.equal(await Invoice.countDocuments({ order: order._id }), 0);
     assert.equal(
@@ -342,8 +352,8 @@ describe('P0 Atlas integration', () => {
         .post('/api/orders/' + order._id + '/cancel')
         .set(auth(adminToken)),
     ]);
-    assert.equal(results.filter((x: any) => [201, 200].includes(x.status)).length, 1);
-    assert.equal(results.filter((x: any) => x.status === 409).length, 1);
+    assert.equal(results.filter((x: Response) => [201, 200].includes(x.status)).length, 1);
+    assert.equal(results.filter((x: Response) => x.status === 409).length, 1);
     const final = await Order.findById(order._id);
     assert.ok(['invoiced', 'cancelled'].includes(final!.status));
     assert.ok((await Invoice.countDocuments({ order: order._id })) <= 1);
@@ -411,18 +421,18 @@ describe('P0 Atlas integration', () => {
       .get('/api/inventory?limit=100')
       .set(auth(adminToken))
       .expect(200);
-    assert.ok(all.body.data.some((x: any) => x._id === normal.id));
-    assert.ok(all.body.data.some((x: any) => x._id === low.id));
+    assert.ok(all.body.data.some((x: IdRecord) => x._id === normal.id));
+    assert.ok(all.body.data.some((x: IdRecord) => x._id === low.id));
     const filtered = await request(app)
       .get('/api/inventory?limit=100&lowStock=true')
       .set(auth(adminToken))
       .expect(200);
     assert.equal(
-      filtered.body.data.some((x: any) => x._id === normal.id),
+      filtered.body.data.some((x: IdRecord) => x._id === normal.id),
       false,
     );
     assert.equal(
-      filtered.body.data.some((x: any) => x._id === low.id),
+      filtered.body.data.some((x: IdRecord) => x._id === low.id),
       true,
     );
   });
@@ -474,7 +484,7 @@ describe('P0 Atlas integration', () => {
         request(app).post(`/api/orders/${order._id}/confirm`).set(auth(adminToken)).expect(200),
       ),
     );
-    const orderNumbers = results.map((r: any) => r.body.orderNumber);
+    const orderNumbers = results.map((r: Response) => (r.body as OrderNumberRecord).orderNumber);
     assert.equal(new Set(orderNumbers).size, 3);
     const invoices = await Promise.all(
       orders.map((order) =>
@@ -484,11 +494,11 @@ describe('P0 Atlas integration', () => {
           .expect(201),
       ),
     );
-    assert.equal(new Set(invoices.map((r: any) => r.body._id)).size, 3);
+    assert.equal(new Set(invoices.map((r: Response) => (r.body as IdRecord)._id)).size, 3);
     assert.equal(
       new Set(
         (await Invoice.find({ order: { $in: orders.map((o) => o._id) } })).map(
-          (x: any) => x.invoiceNumber,
+          (x: InvoiceNumberRecord) => x.invoiceNumber,
         ),
       ).size,
       3,
@@ -592,7 +602,7 @@ describe('P1 backend integration', () => {
     assert.equal(
       (
         await request(app).get('/api/orders?status=confirmed').set(auth(adminToken)).expect(200)
-      ).body.data.some((x: any) => x._id === order._id),
+      ).body.data.some((x: IdRecord) => x._id === order._id),
       true,
     );
     const ledger = await request(app)
@@ -679,13 +689,13 @@ describe('P1 backend integration', () => {
     });
     assert.equal(
       (await request(app).get('/api/customers?limit=100').set(auth(adminToken))).body.data.some(
-        (item: any) => item._id === customer.id,
+        (item: IdRecord) => item._id === customer.id,
       ),
       false,
     );
     assert.equal(
       (await request(app).get('/api/products?limit=100').set(auth(adminToken))).body.data.some(
-        (item: any) => item._id === product.id,
+        (item: IdRecord) => item._id === product.id,
       ),
       false,
     );
@@ -798,7 +808,7 @@ describe('P1 dashboard integration', () => {
     await request(app).post(`/api/orders/${order._id}/confirm`).set(auth(adminToken)).expect(200);
     const dashboard = await request(app).get('/api/dashboard').set(auth(adminToken)).expect(200);
     assert.ok(dashboard.body.orderCounts.confirmed >= 1);
-    assert.ok(dashboard.body.lowStock.some((item: any) => item._id === low.id));
+    assert.ok(dashboard.body.lowStock.some((item: IdRecord) => item._id === low.id));
     assert.ok(dashboard.body.topProducts.length >= 1);
     assert.ok(dashboard.body.revenue >= 105);
   });

@@ -7,8 +7,15 @@ import {
   stateCodeSchema,
   amountInWords,
 } from './domain.js';
+import { pageSchema, searchQuery } from './validators/index.js';
 
 describe('P0 validation and GST calculations', () => {
+  it('escapes regex metacharacters and bounds search input', () => {
+    const query = searchQuery('[', ['name']);
+    const first = query.$or?.[0] as unknown as { name: { $regex: string } };
+    assert.equal(first.name.$regex, '\\[');
+    assert.throws(() => pageSchema.parse({ q: 'x'.repeat(101) }));
+  });
   it('accepts valid two digit state codes and rejects malformed values', () => {
     assert.equal(stateCodeSchema.test('23'), true);
     assert.equal(stateCodeSchema.test('9'), false);

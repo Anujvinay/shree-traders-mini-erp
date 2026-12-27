@@ -1,11 +1,9 @@
 import { Customer, Order } from '../models.js';
-import { validateCustomer, customerUpdateInput } from '../validators/index.js';
+import { validateCustomer, customerUpdateInput, searchQuery } from '../validators/index.js';
 export const listCustomers = async (page: number, limit: number, q: string) => {
   const filter = {
     active: true,
-    ...(q
-      ? { $or: [{ name: { $regex: q, $options: 'i' } }, { phone: { $regex: q, $options: 'i' } }] }
-      : {}),
+    ...searchQuery(q, ['name', 'phone']),
   };
   const [data, total] = await Promise.all([
     Customer.find(filter)
