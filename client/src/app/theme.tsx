@@ -1,12 +1,9 @@
 import type { ReactNode } from 'react';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { ThemeContext, useTheme } from './themeContext.js';
+import type { Theme } from './themeContext.js';
 
-export type Theme = 'dark' | 'light';
-const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({
-  theme: 'dark',
-  toggle: () => undefined,
-});
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
@@ -24,7 +21,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 export const ThemeToggle = () => {
-  const { theme, toggle } = useContext(ThemeContext);
+  const { theme, toggle } = useTheme();
   return (
     <button
       className="theme-toggle"

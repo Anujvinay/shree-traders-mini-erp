@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type {
   Customer,
   CustomerSort,
+  DashboardData,
   Invoice,
   InvoiceSort,
   InventorySort,
@@ -46,7 +47,7 @@ export const api = createApi({
       invalidatesTags: ['Auth'],
     }),
     me: builder.query<User, void>({ query: () => '/auth/me', providesTags: ['Auth'] }),
-    dashboard: builder.query<Record<string, unknown>, void>({
+    dashboard: builder.query<DashboardData, void>({
       query: () => '/dashboard',
       providesTags: ['Dashboard', 'Orders', 'Products', 'Customers'],
     }),

@@ -4,7 +4,7 @@ Shree Traders Mini ERP is a MERN-style trading operations application covering a
 
 ## Technology stack
 
-- Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons, jsPDF and write-excel-file
+- Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite, Lucide icons, Recharts, Sonner, jsPDF and write-excel-file
 - Backend: Node.js, Express, TypeScript and Mongoose 9
 - Data and security: MongoDB Atlas, JWT in secure HttpOnly cookies, bcryptjs, Zod 4, Helmet, CORS, rate limiting and Pino structured logging
 - Verification: Jest, Vitest/React Testing Library, Node test runner, Supertest, TypeScript builds and npm audit
@@ -13,7 +13,7 @@ Shree Traders Mini ERP is a MERN-style trading operations application covering a
 
 ```text
 server/src/
-  routes/          route registration and middleware composition
+  routes/          module routers and central API registration
   controllers/     HTTP parsing and response handling
   services/        business logic, persistence and transaction boundaries
   models/          feature-specific Mongoose schemas and indexes
@@ -25,12 +25,16 @@ client/src/
   components/      shared UI primitives and formatters
   layouts/         authenticated application shell and navigation
   services/        RTK Query, PDF, Excel and export pagination utilities
-  styles/          base, component, responsive/print, theme and remediation CSS
+  styles.css       base, component, responsive/print and theme styles
   types/           shared frontend types
   App.tsx          routed application composition
 ```
 
 Business logic is kept in backend services rather than route handlers. Stock-changing operations, order confirmation, cancellation, invoice creation and sequence generation use transactional service boundaries.
+
+The request flow is `Express middleware → /api` module router → controller → validator/service → Mongoose model or transaction → JSON response`. Authentication and RBAC middleware run at the route boundary; centralized error handling remains last in the application middleware chain. The frontend flow is `React route → feature page → typed RTK Query endpoint → authenticated cookie request → server response/cache invalidation`; PDF and Excel generators are loaded only when their actions are selected.
+
+Backend routes are grouped in `server/src/routes/auth.routes.ts`, `customer.routes.ts`, `product.routes.ts`, `inventory.routes.ts`, `order.routes.ts`, `invoice.routes.ts` and `dashboard.routes.ts`, with health handling in `health.routes.ts` and composition in `routes/index.ts`. Order audit endpoints remain in the order router. Frontend pages remain colocated with their feature; shared dialogs, tables, loading states and formatters remain under `components/`.
 
 ## Installation and configuration
 
@@ -109,6 +113,8 @@ The seed command is disabled when `NODE_ENV=production`; production deployments 
 - Invoice generation, immutable historical snapshots, CGST/SGST versus IGST, amount-in-words, print layout and lazy-loaded client-side A4 PDF download with multi-page wrapping.
 - Excel exports for Customers, Products, Orders (with line items), Inventory and Invoices (with invoice items) honor active filters, retrieve all matching pages up to a safe 10,000-row limit, preserve typed financial/date cells, protect text from formula injection and lazy-load the generator only when requested.
 - Dashboard metrics based on actual current-month sales, order status, top products and low stock.
+- Dashboard status distribution and top-product quantity charts use the existing dashboard API data through lazy-loaded Recharts components. No sales trend is shown because the current API does not provide historical trend data.
+- Sonner provides one theme-aware application toaster for successful mutations, export/download completion and mutation/export failures; inline validation and financial/stock errors remain visible.
 - Append-only order audit events for creation, draft edits, confirmation, invoicing and cancellation. Audit reads are authenticated, chronological and paginated; failed transactions do not leave audit events.
 - Opt-in Swagger UI and OpenAPI 3.0 JSON documentation at `/api/docs` and `/api/openapi.json`. Documentation contains no credentials or private records and is disabled unless `SWAGGER_ENABLED=true` is explicitly configured.
 - Responsive enterprise interface with persisted dark mode by default and an accessible light theme alternative.
@@ -190,7 +196,7 @@ Latest verified results:
 - Frontend build: passed
 - Domain tests: 6/6 passed
 - Jest backend unit tests: 13/13 passed; compiled `server/dist/domain.js` coverage was 90.9% statements, 78% branches, 91.66% functions and 91.66% lines
-- Vitest frontend tests: 11/11 passed; the existing full `client/src` coverage baseline was 16.97% statements, 13.19% branches, 12% functions and 17.76% lines before the focused Phase 7 test
+- Vitest frontend tests: 18/18 passed; the existing full `client/src` coverage baseline was 16.97% statements, 13.19% branches, 12% functions and 17.76% lines before the focused feature tests
 - Atlas integration tests: 32/32 passed against isolated `shree_traders_erp_test` (including audit, authorization, rollback, OpenAPI, index and request-correlation checks)
 - Excel regression: passed; all seven worksheets, filters, typed cells and formula safety verified
 - UTF-8 source check: passed across 71 source files
@@ -204,6 +210,8 @@ Phase 8 verification additionally passed the structured-logging redaction tests,
 
 Phase 10 frontend performance verification added route-level lazy loading for ERP pages and an application route error boundary. The measured client entry bundle decreased from 414.55 kB (130.28 kB gzip) to 389.42 kB (124.93 kB gzip); the existing PDF and Excel chunks remain lazy-loaded. Focused frontend tests passed 13/13, including modal accessibility and route-error fallback coverage. TypeScript, ESLint, Prettier, UTF-8 validation and `git diff --check` passed. The rebuilt local Compose frontend was healthy and served `/orders` with HTTP 200. No browser/Lighthouse measurement is claimed from this environment; responsive, keyboard and screen-reader review remains an independent browser verification item.
 
+The frontend enhancement retained `lucide-react@0.468.0` already present in the client and added `recharts@3.11.3` (MIT) and `sonner@2.0.8` (MIT). Registry peer metadata supports React 19 and both packages have no reported production audit findings. The final entry bundle is 432.76 kB (137.30 kB gzip), while the lazy dashboard chunk containing Recharts is 447.60 kB (125.37 kB gzip); the served entry bundle contains no Recharts marker. Frontend tests pass 18/18. No sales trend chart was added because historical sales data is not available through the existing API.
+
 The final Phase 10 accessibility remediation uses separate semantic action and link accent tokens. Measured contrast ratios are at least 4.5:1 for the reviewed brand mark, primary buttons, active navigation links and text buttons in both themes. Modal dialogs are rendered in a body-level layer so the application root is natively inert while a dialog is open; inert state is restored on close and unmount. Focus trapping, initial focus, Escape handling and trigger restoration remain covered by frontend tests. The focused suite now passes 14/14. Exact 390x844 emulation was not available in this Windows environment; the independent review recorded the browser's 502px minimum-width limitation.
 
 The current full audit reports development-only Jest/glob/minimatch advisories. `jsdom` was upgraded from 26.1.0 to 29.1.1, resolving the high parse5 path. The Phase 7 Swagger packages introduced no findings, and the production-only audit remains clean. Remaining Jest toolchain upgrades are deferred because the available fixes require an unrelated major compatibility change or unsafe overrides.
@@ -212,7 +220,7 @@ The repository includes Jest backend unit tests, Vitest/React Testing Library fr
 
 ## Current limitations and future improvements
 
-- No browser E2E harness or CI workflow is included. Swagger/OpenAPI documentation is available only when explicitly enabled; frontend unit coverage still focuses on high-value shared, debounce, sorting-header and authentication-error behavior, with broader feature-flow coverage remaining future work.
+- No browser E2E harness is included. The GitHub Actions CI workflow is configured but remote execution remains pending. Swagger/OpenAPI documentation is available only when explicitly enabled; frontend tests focus on high-value shared, feature, debounce, sorting-header, chart, notification and authentication-error behavior, with broader browser flow coverage remaining future work.
 - PDF generation is loaded only when `Download PDF` is selected; the PDF uses jsPDF standard fonts and renders currency as `INR` for reliable encoding.
 - Browser authentication uses secure HttpOnly cookies with origin protection and session invalidation. Production still requires HTTPS, exact trusted origins and a correctly configured reverse proxy.
 - The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.

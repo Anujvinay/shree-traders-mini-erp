@@ -6,6 +6,7 @@ import { api, useLoginMutation, useMeQuery } from '../../services/api.js';
 import type { Role } from '../../types/index.js';
 import { ThemeToggle } from '../../app/theme.js';
 import { Loading, MutationError } from '../../components/ui.js';
+import { notify } from '../../components/notifications.js';
 
 const errorText = (error: unknown) =>
   typeof error === 'object' && error !== null && 'data' in error
@@ -22,7 +23,10 @@ export function Login() {
     event.preventDefault();
     const result = await login({ email, password })
       .unwrap()
-      .catch(() => undefined);
+      .catch((exception) => {
+        notify.error(errorText(exception));
+        return undefined;
+      });
     if (result) {
       navigate('/dashboard', { replace: true });
     }

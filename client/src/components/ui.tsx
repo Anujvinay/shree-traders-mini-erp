@@ -1,8 +1,19 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Search, Trash2 as TrashIcon, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  FileSpreadsheet,
+  RotateCcw,
+  Save as SaveIcon,
+  Search,
+  Trash2 as TrashIcon,
+  X,
+} from 'lucide-react';
 import { errorText } from './formatters.js';
+import { notify } from './notifications.js';
 import type { SortOrder } from '../types/index.js';
 export const Badge = ({ status }: { status: string }) => (
   <span className={`badge ${status}`}>{status}</span>
@@ -13,6 +24,7 @@ export const StateMessage = ({ text, retry }: { text: string; retry?: () => void
     <span>{text}</span>
     {retry && (
       <button className="secondary" onClick={retry}>
+        <RotateCcw size={15} aria-hidden="true" />
         Retry
       </button>
     )}
@@ -186,9 +198,11 @@ export const Actions = ({
 }) => (
   <div className="modal-actions">
     <button type="button" className="secondary" onClick={onClose}>
+      <X size={15} aria-hidden="true" />
       Close
     </button>
     <button className="primary" disabled={loading}>
+      <SaveIcon size={15} aria-hidden="true" />
       {loading ? 'Saving\u2026' : 'Save'}
     </button>
   </div>
@@ -297,6 +311,7 @@ export const Pagination = ({
   return (
     <div className="pagination">
       <button className="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <ChevronLeft size={16} aria-hidden="true" />
         Previous
       </button>
       <span>
@@ -304,6 +319,7 @@ export const Pagination = ({
       </span>
       <button className="secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>
         Next
+        <ChevronRight size={16} aria-hidden="true" />
       </button>
     </div>
   );
@@ -338,8 +354,11 @@ export function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
     setError('');
     try {
       await onExport();
+      notify.success('Excel export downloaded.');
     } catch (exception) {
-      setError(errorText(exception));
+      const message = errorText(exception);
+      setError(message);
+      notify.error(message);
     } finally {
       setBusy(false);
     }
@@ -352,6 +371,7 @@ export function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
         disabled={busy}
         aria-label="Export filtered data to Excel"
       >
+        <FileSpreadsheet size={16} aria-hidden="true" />
         {busy ? 'Preparing XLSX\u2026' : 'Export XLSX'}
       </button>
       {error && (
@@ -379,13 +399,18 @@ export const Metric = ({
   label,
   value,
   warn,
+  icon,
 }: {
   label: string;
   value: string;
   warn?: boolean;
+  icon?: ReactNode;
 }) => (
   <div className="metric">
-    <p>{label}</p>
+    <p className="metric-label">
+      {icon}
+      {label}
+    </p>
     <strong className={warn ? 'warn' : ''}>{value}</strong>
   </div>
 );

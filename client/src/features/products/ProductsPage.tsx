@@ -2,7 +2,7 @@ import { errorText, money } from '../../components/formatters.js';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import {
   useCreateProductMutation,
   useDeleteProductMutation,
@@ -14,6 +14,7 @@ import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Product, Role } from '../../types/index.js';
 import type { ProductSort, SortOrder } from '../../types/index.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { notify } from '../../components/notifications.js';
 import {
   Actions,
   Empty,
@@ -108,6 +109,7 @@ export function Products({ role }: { role: Role }) {
           openingStock: Number(form.openingStock),
         }).unwrap();
       }
+      notify.success(editing ? 'Product updated.' : 'Product created.');
       setEditing(null);
       setShow(false);
       setForm({
@@ -121,7 +123,9 @@ export function Products({ role }: { role: Role }) {
         openingStock: 0,
       });
     } catch (error) {
-      setFormError(errorText(error));
+      const message = errorText(error);
+      setFormError(message);
+      notify.error(message);
     }
   };
   return (
@@ -249,13 +253,21 @@ export function Products({ role }: { role: Role }) {
                             setShow(true);
                           }}
                         >
+                          <Pencil size={14} aria-hidden="true" />
                           Edit
                         </button>
                         <button
                           className="text-button danger-text"
                           onClick={() => {
                             if (window.confirm(`Deactivate ${p.name}?`))
-                              remove(p._id).catch((error) => setActionError(errorText(error)));
+                              remove(p._id)
+                                .unwrap()
+                                .then(() => notify.success('Product deactivated.'))
+                                .catch((error) => {
+                                  const message = errorText(error);
+                                  setActionError(message);
+                                  notify.error(message);
+                                });
                           }}
                         >
                           <Trash2 size={14} />

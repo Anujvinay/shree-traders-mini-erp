@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Modal, SortableHeader } from './ui.js';
+import { Modal, SortableHeader, ExportButton } from './ui.js';
+import { toast } from 'sonner';
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 function SortableHeaderHarness() {
   const [sortBy, setSortBy] = useState<'name' | 'price'>();
@@ -84,5 +89,28 @@ describe('Modal accessibility', () => {
     unmount();
     expect(root.inert).toBe(false);
     root.remove();
+  });
+});
+
+describe('Export notifications', () => {
+  it('notifies after a successful export', async () => {
+    const user = userEvent.setup();
+    render(<ExportButton onExport={async () => undefined} />);
+    await user.click(screen.getByRole('button', { name: /export filtered data/i }));
+    expect(toast.success).toHaveBeenCalledWith('Excel export downloaded.');
+  });
+
+  it('keeps an inline error and notifies when export fails', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExportButton
+        onExport={async () => {
+          throw new Error('Export failed');
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /export filtered data/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Export failed');
+    expect(toast.error).toHaveBeenCalledWith('Export failed');
   });
 });

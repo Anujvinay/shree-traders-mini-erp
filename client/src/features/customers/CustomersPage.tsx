@@ -2,7 +2,7 @@ import { errorText } from '../../components/formatters.js';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import {
   useCreateCustomerMutation,
   useCustomersQuery,
@@ -14,6 +14,7 @@ import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Customer, Role } from '../../types/index.js';
 import type { CustomerSort, SortOrder } from '../../types/index.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { notify } from '../../components/notifications.js';
 import {
   Actions,
   Confirm,
@@ -97,11 +98,14 @@ export function Customers({ role }: { role: Role }) {
     try {
       if (editing) await update({ id: editing._id, body }).unwrap();
       else await create(body).unwrap();
+      notify.success(editing ? 'Customer updated.' : 'Customer created.');
       setEditing(null);
       setShow(false);
       setForm({ name: '', email: '', phone: '', address: '', stateCode: '23', gstin: '' });
     } catch (error) {
-      setFormError(errorText(error));
+      const message = errorText(error);
+      setFormError(message);
+      notify.error(message);
     }
   };
   return (
@@ -206,6 +210,7 @@ export function Customers({ role }: { role: Role }) {
                         setShow(true);
                       }}
                     >
+                      <Pencil size={14} aria-hidden="true" />
                       Edit
                     </button>
                     {role === 'admin' && (
@@ -278,9 +283,12 @@ export function Customers({ role }: { role: Role }) {
             try {
               await remove(confirm._id).unwrap();
               setConfirm(null);
+              notify.success('Customer deactivated.');
             } catch (error) {
               setConfirm(null);
-              setActionError(errorText(error));
+              const message = errorText(error);
+              setActionError(message);
+              notify.error(message);
             }
           }}
         />

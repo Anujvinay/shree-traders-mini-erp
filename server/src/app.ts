@@ -7,7 +7,7 @@ import { allowedOrigins, requiredEnv } from './config/env.js';
 import { createAuth } from './middlewares/auth.js';
 import { errorHandler } from './middlewares/error.js';
 import { originGuard } from './middlewares/security.js';
-import { registerRoutes } from './routes/api.js';
+import { registerRoutes } from './routes/index.js';
 import swaggerUi from 'swagger-ui-express';
 import { openApiDocument } from './openapi.js';
 import { swaggerEnabled } from './config/env.js';

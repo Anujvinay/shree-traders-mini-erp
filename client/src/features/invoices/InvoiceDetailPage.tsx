@@ -1,10 +1,11 @@
 import { errorText, money } from '../../components/formatters.js';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { useInvoiceQuery } from '../../services/api.js';
 import type { Invoice } from '../../types/index.js';
 import { Loading, PageHeader, Panel, StateMessage } from '../../components/ui.js';
+import { notify } from '../../components/notifications.js';
 
 export function InvoicePdfButton({ invoice }: { invoice: Invoice }) {
   const [busy, setBusy] = useState(false);
@@ -16,8 +17,11 @@ export function InvoicePdfButton({ invoice }: { invoice: Invoice }) {
     try {
       const { downloadInvoicePdf } = await import('../../services/invoicePdf.js');
       downloadInvoicePdf(invoice);
+      notify.success('Invoice PDF downloaded.');
     } catch {
-      setError('Unable to create PDF. Please try again.');
+      const message = 'Unable to create PDF. Please try again.';
+      setError(message);
+      notify.error(message);
     } finally {
       setBusy(false);
     }
@@ -25,6 +29,7 @@ export function InvoicePdfButton({ invoice }: { invoice: Invoice }) {
   return (
     <span className="invoice-actions">
       <button className="secondary" onClick={download} disabled={busy}>
+        <Download size={16} aria-hidden="true" />
         {busy ? 'Preparing PDF\u2026' : 'Download PDF'}
       </button>
       {error && <span className="error">{error}</span>}

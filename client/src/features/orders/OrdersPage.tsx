@@ -2,7 +2,7 @@ import { errorText, money } from '../../components/formatters.js';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
+import { Check, FileText, Pencil, Plus, Search, X } from 'lucide-react';
 import {
   useCancelOrderMutation,
   useConfirmOrderMutation,
@@ -18,6 +18,7 @@ import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
 import type { Order, Role } from '../../types/index.js';
 import type { OrderSort, SortOrder } from '../../types/index.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { notify } from '../../components/notifications.js';
 import {
   Actions,
   Badge,
@@ -86,10 +87,13 @@ export function Orders({ role }: { role: Role }) {
     try {
       if (editingId) await edit({ id: editingId, body: form }).unwrap();
       else await create(form).unwrap();
+      notify.success(editingId ? 'Order updated.' : 'Order created.');
       setForm(null);
       setEditingId(null);
     } catch (error) {
-      setFormError(errorText(error));
+      const message = errorText(error);
+      setFormError(message);
+      notify.error(message);
     }
   };
   const startEdit = (o: Order) => {
@@ -101,11 +105,15 @@ export function Orders({ role }: { role: Role }) {
       lines: o.lines.map((line) => ({ product: line.product, quantity: line.quantity })),
     });
   };
-  const action = async (fn: () => Promise<unknown>) => {
+  const action = async (fn: () => Promise<unknown>, successMessage: string) => {
+    setActionError('');
     try {
       await fn();
+      notify.success(successMessage);
     } catch (error) {
-      setActionError(errorText(error));
+      const message = errorText(error);
+      setActionError(message);
+      notify.error(message);
     }
   };
   return (
@@ -227,12 +235,16 @@ export function Orders({ role }: { role: Role }) {
                     {o.status === 'draft' && (
                       <>
                         <button className="text-button" onClick={() => startEdit(o)}>
+                          <Pencil size={14} aria-hidden="true" />
                           Edit
                         </button>
                         <button
                           className="text-button"
-                          onClick={() => action(() => confirmOrder(o._id).unwrap())}
+                          onClick={() =>
+                            action(() => confirmOrder(o._id).unwrap(), 'Order confirmed.')
+                          }
                         >
+                          <Check size={14} aria-hidden="true" />
                           Confirm
                         </button>
                       </>
@@ -240,19 +252,21 @@ export function Orders({ role }: { role: Role }) {
                     {o.status === 'confirmed' && (
                       <button
                         className="text-button"
-                        onClick={() => action(() => createInvoice(o._id).unwrap())}
+                        onClick={() =>
+                          action(() => createInvoice(o._id).unwrap(), 'Invoice generated.')
+                        }
                       >
+                        <FileText size={14} aria-hidden="true" />
                         Invoice
                       </button>
                     )}
                     {role === 'admin' && (o.status === 'draft' || o.status === 'confirmed') && (
                       <button
                         className="text-button danger-text"
-                        onClick={() =>
-                          action(async () => {
-                            if (window.confirm('Cancel this order?')) await remove(o._id).unwrap();
-                          })
-                        }
+                        onClick={() => {
+                          if (window.confirm('Cancel this order?'))
+                            void action(() => remove(o._id).unwrap(), 'Order cancelled.');
+                        }}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -345,6 +359,7 @@ export function Orders({ role }: { role: Role }) {
                   onClick={() => setForm({ ...form, lines: form.lines.filter((_, n) => n !== i) })}
                   disabled={form.lines.length === 1}
                 >
+                  <X size={14} aria-hidden="true" />
                   Remove
                 </button>
               </div>
@@ -356,6 +371,7 @@ export function Orders({ role }: { role: Role }) {
                 setForm({ ...form, lines: [...form.lines, { product: '', quantity: 1 }] })
               }
             >
+              <Plus size={15} aria-hidden="true" />
               Add line
             </button>
             <Actions

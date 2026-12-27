@@ -6,6 +6,7 @@ import type { Role } from './types/index.js';
 import { AppShell } from './layouts/AppShell.js';
 import { NotFound } from './components/ui.js';
 import { RouteBoundary } from './app/RouteBoundary.js';
+import { AppToaster } from './app/Toaster.js';
 import './styles.css';
 
 const Dashboard = lazy(() =>
@@ -70,6 +71,7 @@ function ApplicationRoutes({ role }: { role: Role }) {
 export default function App() {
   return (
     <ThemeProvider>
+      <AppToaster />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />

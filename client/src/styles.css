@@ -30,6 +30,7 @@
     --warning: #f59e0b;
     --error: #ef4444;
     --focus: #60a5fa;
+    --chart-grid: #293548;
     color-scheme: dark;
     font-family:
       Inter,
@@ -55,6 +56,7 @@
     --warning: #d97706;
     --error: #dc2626;
     --focus: #2563eb;
+    --chart-grid: #d8e0eb;
     color-scheme: light;
   }
   *,
@@ -245,6 +247,23 @@
   .metrics {
     @apply mb-[22px] grid grid-cols-4 gap-4;
   }
+  .dashboard-charts {
+    @apply mb-[22px];
+  }
+  .chart {
+    @apply min-w-0 px-2 pb-2;
+  }
+  .chart .recharts-responsive-container {
+    min-width: 0;
+  }
+  .sr-only {
+    @apply absolute h-px w-px overflow-hidden whitespace-nowrap border-0 p-0;
+    clip: rect(0, 0, 0, 0);
+    margin: -1px;
+  }
+  .erp-toast {
+    font-family: inherit;
+  }
   .metric,
   .panel,
   .modal,
@@ -252,6 +271,9 @@
     background: var(--surface);
     border: 1px solid var(--border);
     box-shadow: 0 1px 2px #00000012;
+  }
+  .metric-label {
+    @apply flex items-center gap-1.5;
   }
   .metric {
     @apply rounded-[10px] px-5 pb-[17px] pt-5;

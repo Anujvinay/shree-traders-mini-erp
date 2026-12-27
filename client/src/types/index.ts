@@ -86,3 +86,13 @@ export type ProductSort = 'name' | 'sku' | 'price' | 'stock';
 export type InventorySort = 'name' | 'sku' | 'stock';
 export type OrderSort = 'orderNumber' | 'createdAt' | 'total';
 export type InvoiceSort = 'invoiceNumber' | 'invoiceDate' | 'total';
+export type DashboardData = {
+  revenue: number;
+  confirmedOrders: number;
+  orderCounts: Partial<Record<Order['status'], number>>;
+  topProducts: Array<{ product?: Product; quantity: number }>;
+  lowStock: Product[];
+  products: number;
+  customers: number;
+  orders: number;
+};

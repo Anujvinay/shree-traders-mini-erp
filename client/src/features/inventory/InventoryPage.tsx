@@ -1,4 +1,5 @@
 import { errorText } from '../../components/formatters.js';
+import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useInventoryQuery, useLazyInventoryQuery, useLedgerQuery } from '../../services/api.js';
 import { fetchAllPages, loadExcelExport } from '../../services/exportData.js';
@@ -147,6 +148,7 @@ export function Inventory() {
                   <td>{p.reorderLevel}</td>
                   <td>
                     <button className="text-button" onClick={() => setSelected(p)}>
+                      <Eye size={14} aria-hidden="true" />
                       View ledger
                     </button>
                   </td>
