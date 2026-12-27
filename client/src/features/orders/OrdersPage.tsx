@@ -33,6 +33,7 @@ import {
   Pagination,
   StateMessage,
   SortableHeader,
+  TableScroll,
   Trash2,
 } from '../../components/ui.js';
 type OrderForm = {
@@ -186,96 +187,98 @@ export function Orders({ role }: { role: Role }) {
         ) : query.error ? (
           <StateMessage text={errorText(query.error)} retry={query.refetch} />
         ) : query.data?.data.length ? (
-          <table>
-            <thead>
-              <tr>
-                <SortableHeader
-                  label="Order"
-                  field="orderNumber"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Customer</th>
-                <SortableHeader
-                  label="Created"
-                  field="createdAt"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Status</th>
-                <SortableHeader
-                  label="Total"
-                  field="total"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.data.map((o) => (
-                <tr key={o._id}>
-                  <td>
-                    <Link className="strong" to={`/orders/${o._id}`}>
-                      {o.orderNumber || 'Draft'}
-                    </Link>
-                  </td>
-                  <td>{typeof o.customer === 'object' ? o.customer.name : '\u2014'}</td>
-                  <td>
-                    {o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : '\u2014'}
-                  </td>
-                  <td>
-                    <Badge status={o.status} />
-                  </td>
-                  <td>{money(o.total)}</td>
-                  <td>
-                    {o.status === 'draft' && (
-                      <>
-                        <button className="text-button" onClick={() => startEdit(o)}>
-                          <Pencil size={14} aria-hidden="true" />
-                          Edit
-                        </button>
+          <TableScroll>
+            <table>
+              <thead>
+                <tr>
+                  <SortableHeader
+                    label="Order"
+                    field="orderNumber"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Customer</th>
+                  <SortableHeader
+                    label="Created"
+                    field="createdAt"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Status</th>
+                  <SortableHeader
+                    label="Total"
+                    field="total"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {query.data.data.map((o) => (
+                  <tr key={o._id}>
+                    <td>
+                      <Link className="strong" to={`/orders/${o._id}`}>
+                        {o.orderNumber || 'Draft'}
+                      </Link>
+                    </td>
+                    <td>{typeof o.customer === 'object' ? o.customer.name : '\u2014'}</td>
+                    <td>
+                      {o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN') : '\u2014'}
+                    </td>
+                    <td>
+                      <Badge status={o.status} />
+                    </td>
+                    <td>{money(o.total)}</td>
+                    <td>
+                      {o.status === 'draft' && (
+                        <>
+                          <button className="text-button" onClick={() => startEdit(o)}>
+                            <Pencil size={14} aria-hidden="true" />
+                            Edit
+                          </button>
+                          <button
+                            className="text-button"
+                            onClick={() =>
+                              action(() => confirmOrder(o._id).unwrap(), 'Order confirmed.')
+                            }
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            Confirm
+                          </button>
+                        </>
+                      )}
+                      {o.status === 'confirmed' && (
                         <button
                           className="text-button"
                           onClick={() =>
-                            action(() => confirmOrder(o._id).unwrap(), 'Order confirmed.')
+                            action(() => createInvoice(o._id).unwrap(), 'Invoice generated.')
                           }
                         >
-                          <Check size={14} aria-hidden="true" />
-                          Confirm
+                          <FileText size={14} aria-hidden="true" />
+                          Invoice
                         </button>
-                      </>
-                    )}
-                    {o.status === 'confirmed' && (
-                      <button
-                        className="text-button"
-                        onClick={() =>
-                          action(() => createInvoice(o._id).unwrap(), 'Invoice generated.')
-                        }
-                      >
-                        <FileText size={14} aria-hidden="true" />
-                        Invoice
-                      </button>
-                    )}
-                    {role === 'admin' && (o.status === 'draft' || o.status === 'confirmed') && (
-                      <button
-                        className="text-button danger-text"
-                        onClick={() => {
-                          if (window.confirm('Cancel this order?'))
-                            void action(() => remove(o._id).unwrap(), 'Order cancelled.');
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      )}
+                      {role === 'admin' && (o.status === 'draft' || o.status === 'confirmed') && (
+                        <button
+                          className="text-button danger-text"
+                          onClick={() => {
+                            if (window.confirm('Cancel this order?'))
+                              void action(() => remove(o._id).unwrap(), 'Order cancelled.');
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <Empty text="No orders found" />
         )}

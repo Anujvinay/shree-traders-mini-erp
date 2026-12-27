@@ -3,7 +3,15 @@ import { useDashboardQuery } from '../../services/api.js';
 import { AlertTriangle, CheckCircle2, CircleDollarSign, Users } from 'lucide-react';
 import type { DashboardData } from '../../types/index.js';
 import { DashboardCharts } from './DashboardCharts.js';
-import { Empty, Loading, Metric, PageHeader, Panel, StateMessage } from '../../components/ui.js';
+import {
+  Empty,
+  Loading,
+  Metric,
+  PageHeader,
+  Panel,
+  StateMessage,
+  TableScroll,
+} from '../../components/ui.js';
 
 export function Dashboard() {
   const q = useDashboardQuery();
@@ -40,26 +48,28 @@ export function Dashboard() {
       <DashboardCharts data={d} />
       <Panel title="Low stock" subtitle="Products at or below reorder level">
         {low.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Stock</th>
-                <th>Reorder level</th>
-              </tr>
-            </thead>
-            <tbody>
-              {low.map((p) => (
-                <tr key={p._id}>
-                  <td className="strong">{p.name}</td>
-                  <td className="stock low">
-                    {p.stock} {p.unit}
-                  </td>
-                  <td>{p.reorderLevel}</td>
+          <TableScroll>
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Stock</th>
+                  <th>Reorder level</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {low.map((p) => (
+                  <tr key={p._id}>
+                    <td className="strong">{p.name}</td>
+                    <td className="stock low">
+                      {p.stock} {p.unit}
+                    </td>
+                    <td>{p.reorderLevel}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <Empty text="No low-stock products" />
         )}

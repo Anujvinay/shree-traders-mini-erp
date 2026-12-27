@@ -435,6 +435,9 @@
   .ledger-scroll {
     @apply max-w-full overflow-x-auto;
   }
+  .table-panel > table {
+    @apply min-w-max;
+  }
   .empty,
   .loading {
     @apply p-[55px_20px] text-center text-[13px];
@@ -455,7 +458,7 @@
     background: #020617b8;
   }
   .modal {
-    @apply w-[470px] max-w-full rounded-xl p-6;
+    @apply max-h-[calc(100dvh-2.5rem)] w-[470px] max-w-full overflow-y-auto rounded-xl p-6;
     box-shadow: 0 20px 70px #02061740;
   }
   .modal-wide {
@@ -613,9 +616,6 @@
   .row-actions .text-button {
     @apply mr-2;
   }
-  .modal-wide table {
-    @apply block max-w-full overflow-x-auto whitespace-nowrap;
-  }
   .ledger-scroll table {
     @apply min-w-[700px];
   }
@@ -721,6 +721,10 @@
   .invoice-print td {
     color: #152238 !important;
     border: 1px solid #cbd5e1 !important;
+  }
+  .invoice-print .table-panel > table {
+    min-width: 0;
+    width: 100%;
   }
   .invoice-print .muted,
   .invoice-print .words {

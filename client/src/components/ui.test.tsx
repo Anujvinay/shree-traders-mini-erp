@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Modal, SortableHeader, ExportButton } from './ui.js';
+import { Modal, SortableHeader, ExportButton, TableScroll } from './ui.js';
 import { toast } from 'sonner';
 
 vi.mock('sonner', () => ({
@@ -60,6 +60,23 @@ describe('SortableHeader', () => {
   });
 });
 
+describe('TableScroll', () => {
+  it('provides a dedicated scroll container without changing table semantics', () => {
+    render(
+      <TableScroll>
+        <table>
+          <tbody>
+            <tr>
+              <td>Product</td>
+            </tr>
+          </tbody>
+        </table>
+      </TableScroll>,
+    );
+    expect(screen.getByRole('table').parentElement).toHaveClass('table-panel');
+  });
+});
+
 describe('Modal accessibility', () => {
   it('exposes dialog semantics, focuses the dialog and closes on Escape', async () => {
     const user = userEvent.setup();
@@ -89,6 +106,19 @@ describe('Modal accessibility', () => {
     unmount();
     expect(root.inert).toBe(false);
     root.remove();
+  });
+
+  it('locks body scrolling while open and restores it on close', () => {
+    document.body.style.overflow = 'auto';
+    const { unmount } = render(
+      <Modal title="Scrollable modal" onClose={vi.fn()}>
+        <button type="button">Inside</button>
+      </Modal>,
+    );
+    expect(document.body.style.overflow).toBe('hidden');
+    unmount();
+    expect(document.body.style.overflow).toBe('auto');
+    document.body.style.overflow = '';
   });
 });
 

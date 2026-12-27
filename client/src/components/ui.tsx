@@ -114,6 +114,13 @@ export const Panel = ({
     {children}
   </section>
 );
+export const TableScroll = ({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) => <div className={`table-panel${className ? ` ${className}` : ''}`}>{children}</div>;
 export function SortableHeader<T extends string>({
   label,
   field,
@@ -250,6 +257,7 @@ function useDialogAccessibility(onClose: () => void) {
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const modal = modalRef.current;
+    const previousBodyOverflow = document.body.style.overflow;
     const dialogLayer = modal?.closest('.modal-backdrop');
     const background = Array.from(document.body.children).filter(
       (element) => element !== dialogLayer,
@@ -258,6 +266,7 @@ function useDialogAccessibility(onClose: () => void) {
     background.forEach((element) => {
       element.inert = true;
     });
+    document.body.style.overflow = 'hidden';
     const focusable = () =>
       Array.from(
         modal?.querySelectorAll<HTMLElement>(
@@ -290,6 +299,7 @@ function useDialogAccessibility(onClose: () => void) {
       previousInert.forEach(({ element, inert }) => {
         element.inert = inert;
       });
+      document.body.style.overflow = previousBodyOverflow;
       if (previous && document.contains(previous)) previous.focus();
     };
   }, []);

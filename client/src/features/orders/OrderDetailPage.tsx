@@ -3,7 +3,14 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useOrderAuditQuery, useOrderQuery } from '../../services/api.js';
 import type { Role } from '../../types/index.js';
-import { Loading, PageHeader, Panel, Pagination, StateMessage } from '../../components/ui.js';
+import {
+  Loading,
+  PageHeader,
+  Panel,
+  Pagination,
+  StateMessage,
+  TableScroll,
+} from '../../components/ui.js';
 
 export function OrderDetail({ role }: { role: Role }) {
   const { id } = useParams();
@@ -35,30 +42,32 @@ export function OrderDetail({ role }: { role: Role }) {
         title="Order details"
         subtitle={typeof o.customer === 'object' ? o.customer.name : 'Customer'}
       >
-        <table>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Qty</th>
-              <th>Rate</th>
-              <th>Taxable</th>
-              <th>Tax</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {o.lines.map((line, i) => (
-              <tr key={i}>
-                <td>{line.name || line.sku}</td>
-                <td>{line.quantity}</td>
-                <td>{money(line.unitPrice)}</td>
-                <td>{money(line.taxable)}</td>
-                <td>{money(line.tax)}</td>
-                <td>{money(line.total)}</td>
+        <TableScroll>
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Rate</th>
+                <th>Taxable</th>
+                <th>Tax</th>
+                <th>Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {o.lines.map((line, i) => (
+                <tr key={i}>
+                  <td>{line.name || line.sku}</td>
+                  <td>{line.quantity}</td>
+                  <td>{money(line.unitPrice)}</td>
+                  <td>{money(line.taxable)}</td>
+                  <td>{money(line.tax)}</td>
+                  <td>{money(line.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
         <div className="totals">
           <p>
             Subtotal <b>{money(o.subtotal)}</b>
@@ -79,28 +88,30 @@ export function OrderDetail({ role }: { role: Role }) {
         )}
         {!audit.isLoading && !audit.error && audit.data?.data.length ? (
           <div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Action</th>
-                  <th>Actor</th>
-                  <th>Transition</th>
-                  <th>Time</th>
-                </tr>
-              </thead>
-              <tbody>
-                {audit.data.data.map((event) => (
-                  <tr key={event._id}>
-                    <td>{event.action.replace('ORDER_', '')}</td>
-                    <td>{event.actor.name}</td>
-                    <td>
-                      {event.previousStatus || '—'} → {event.resultingStatus || '—'}
-                    </td>
-                    <td>{new Date(event.createdAt).toLocaleString()}</td>
+            <TableScroll>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Actor</th>
+                    <th>Transition</th>
+                    <th>Time</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {audit.data.data.map((event) => (
+                    <tr key={event._id}>
+                      <td>{event.action.replace('ORDER_', '')}</td>
+                      <td>{event.actor.name}</td>
+                      <td>
+                        {event.previousStatus || '—'} → {event.resultingStatus || '—'}
+                      </td>
+                      <td>{new Date(event.createdAt).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
             <div aria-label="Order audit history pagination">
               <Pagination
                 page={audit.data.page}

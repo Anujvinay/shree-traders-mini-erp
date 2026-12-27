@@ -14,6 +14,7 @@ import {
   Pagination,
   StateMessage,
   SortableHeader,
+  TableScroll,
   Toolbar,
 } from '../../components/ui.js';
 
@@ -74,48 +75,50 @@ export function Invoices() {
         ) : query.error ? (
           <StateMessage text={errorText(query.error)} retry={query.refetch} />
         ) : query.data?.data.length ? (
-          <table>
-            <thead>
-              <tr>
-                <SortableHeader
-                  label="Invoice"
-                  field="invoiceNumber"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Buyer</th>
-                <SortableHeader
-                  label="Invoice date"
-                  field="invoiceDate"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <SortableHeader
-                  label="Total"
-                  field="total"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.data.map((i) => (
-                <tr key={i._id}>
-                  <td>
-                    <Link className="strong" to={`/invoices/${i._id}`}>
-                      {i.invoiceNumber}
-                    </Link>
-                  </td>
-                  <td>{i.buyer.name}</td>
-                  <td>{new Date(i.invoiceDate || i.issuedAt).toLocaleDateString('en-IN')}</td>
-                  <td>{money(i.total)}</td>
+          <TableScroll>
+            <table>
+              <thead>
+                <tr>
+                  <SortableHeader
+                    label="Invoice"
+                    field="invoiceNumber"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Buyer</th>
+                  <SortableHeader
+                    label="Invoice date"
+                    field="invoiceDate"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <SortableHeader
+                    label="Total"
+                    field="total"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {query.data.data.map((i) => (
+                  <tr key={i._id}>
+                    <td>
+                      <Link className="strong" to={`/invoices/${i._id}`}>
+                        {i.invoiceNumber}
+                      </Link>
+                    </td>
+                    <td>{i.buyer.name}</td>
+                    <td>{new Date(i.invoiceDate || i.issuedAt).toLocaleDateString('en-IN')}</td>
+                    <td>{money(i.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <Empty text="No invoices found" />
         )}

@@ -16,6 +16,7 @@ import {
   Pagination,
   StateMessage,
   SortableHeader,
+  TableScroll,
   Toolbar,
 } from '../../components/ui.js';
 type LedgerRow = {
@@ -107,55 +108,57 @@ export function Inventory() {
         ) : query.error ? (
           <StateMessage text={errorText(query.error)} retry={query.refetch} />
         ) : query.data?.data.length ? (
-          <table>
-            <thead>
-              <tr>
-                <SortableHeader
-                  label="Product"
-                  field="name"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <SortableHeader
-                  label="SKU"
-                  field="sku"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <SortableHeader
-                  label="Current stock"
-                  field="stock"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Reorder level</th>
-                <th>Ledger</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.data.map((p) => (
-                <tr key={p._id}>
-                  <td className="strong">{p.name}</td>
-                  <td>
-                    <code>{p.sku}</code>
-                  </td>
-                  <td className={p.stock <= p.reorderLevel ? 'stock low' : 'stock'}>
-                    {p.stock} {p.unit}
-                  </td>
-                  <td>{p.reorderLevel}</td>
-                  <td>
-                    <button className="text-button" onClick={() => setSelected(p)}>
-                      <Eye size={14} aria-hidden="true" />
-                      View ledger
-                    </button>
-                  </td>
+          <TableScroll>
+            <table>
+              <thead>
+                <tr>
+                  <SortableHeader
+                    label="Product"
+                    field="name"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <SortableHeader
+                    label="SKU"
+                    field="sku"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <SortableHeader
+                    label="Current stock"
+                    field="stock"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Reorder level</th>
+                  <th>Ledger</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {query.data.data.map((p) => (
+                  <tr key={p._id}>
+                    <td className="strong">{p.name}</td>
+                    <td>
+                      <code>{p.sku}</code>
+                    </td>
+                    <td className={p.stock <= p.reorderLevel ? 'stock low' : 'stock'}>
+                      {p.stock} {p.unit}
+                    </td>
+                    <td>{p.reorderLevel}</td>
+                    <td>
+                      <button className="text-button" onClick={() => setSelected(p)}>
+                        <Eye size={14} aria-hidden="true" />
+                        View ledger
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <Empty text="No inventory found" />
         )}
@@ -177,35 +180,37 @@ export function Ledger({ product, close }: { product: Product; close: () => void
       ) : q.error ? (
         <StateMessage text={errorText(q.error)} retry={q.refetch} />
       ) : data.length ? (
-        <table>
-          <thead>
-            <tr>
-              <th>Change</th>
-              <th>Balance</th>
-              <th>Reason</th>
-              <th>Order</th>
-              <th>User</th>
-              <th>Timestamp</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((row, i) => (
-              <tr key={`${row.createdAt || ''}-${i}`}>
-                <td className={row.change < 0 ? 'stock low' : 'stock'}>
-                  {row.change > 0 ? '+' : ''}
-                  {row.change}
-                </td>
-                <td>{row.runningBalance}</td>
-                <td>{row.reason}</td>
-                <td>{row.order?.orderNumber || '\u2014'}</td>
-                <td>{row.createdBy?.name || row.createdBy?.email || '\u2014'}</td>
-                <td>
-                  {row.createdAt ? new Date(row.createdAt).toLocaleString('en-IN') : '\u2014'}
-                </td>
+        <TableScroll className="ledger-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Change</th>
+                <th>Balance</th>
+                <th>Reason</th>
+                <th>Order</th>
+                <th>User</th>
+                <th>Timestamp</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.map((row, i) => (
+                <tr key={`${row.createdAt || ''}-${i}`}>
+                  <td className={row.change < 0 ? 'stock low' : 'stock'}>
+                    {row.change > 0 ? '+' : ''}
+                    {row.change}
+                  </td>
+                  <td>{row.runningBalance}</td>
+                  <td>{row.reason}</td>
+                  <td>{row.order?.orderNumber || '\u2014'}</td>
+                  <td>{row.createdBy?.name || row.createdBy?.email || '\u2014'}</td>
+                  <td>
+                    {row.createdAt ? new Date(row.createdAt).toLocaleString('en-IN') : '\u2014'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       ) : (
         <div>
           <Empty text="No ledger entries" />

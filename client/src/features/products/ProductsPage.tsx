@@ -28,6 +28,7 @@ import {
   Pagination,
   StateMessage,
   SortableHeader,
+  TableScroll,
   Toolbar,
   Trash2,
 } from '../../components/ui.js';
@@ -192,93 +193,95 @@ export function Products({ role }: { role: Role }) {
         ) : query.error ? (
           <StateMessage text={errorText(query.error)} retry={query.refetch} />
         ) : query.data?.data.length ? (
-          <table>
-            <thead>
-              <tr>
-                <SortableHeader
-                  label="Product"
-                  field="name"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <SortableHeader
-                  label="SKU"
-                  field="sku"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>GST</th>
-                <SortableHeader
-                  label="Stock"
-                  field="stock"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <SortableHeader
-                  label="Price"
-                  field="price"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.data.map((p) => (
-                <tr key={p._id}>
-                  <td className="strong">
-                    <Link to={`/products/${p._id}`}>{p.name}</Link>
-                  </td>
-                  <td>
-                    <code>{p.sku}</code>
-                  </td>
-                  <td>{p.gstRate}%</td>
-                  <td className={p.stock <= p.reorderLevel ? 'stock low' : 'stock'}>
-                    {p.stock} {p.unit}
-                  </td>
-                  <td>{money(p.price)}</td>
-                  <td>
-                    {role === 'admin' && (
-                      <>
-                        <button
-                          className="text-button"
-                          onClick={() => {
-                            setEditing(p);
-                            setForm({ ...editValues(p), sku: p.sku, openingStock: 0 });
-                            setFormError('');
-                            setShow(true);
-                          }}
-                        >
-                          <Pencil size={14} aria-hidden="true" />
-                          Edit
-                        </button>
-                        <button
-                          className="text-button danger-text"
-                          onClick={() => {
-                            if (window.confirm(`Deactivate ${p.name}?`))
-                              remove(p._id)
-                                .unwrap()
-                                .then(() => notify.success('Product deactivated.'))
-                                .catch((error) => {
-                                  const message = errorText(error);
-                                  setActionError(message);
-                                  notify.error(message);
-                                });
-                          }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </>
-                    )}
-                  </td>
+          <TableScroll>
+            <table>
+              <thead>
+                <tr>
+                  <SortableHeader
+                    label="Product"
+                    field="name"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <SortableHeader
+                    label="SKU"
+                    field="sku"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>GST</th>
+                  <SortableHeader
+                    label="Stock"
+                    field="stock"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <SortableHeader
+                    label="Price"
+                    field="price"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {query.data.data.map((p) => (
+                  <tr key={p._id}>
+                    <td className="strong">
+                      <Link to={`/products/${p._id}`}>{p.name}</Link>
+                    </td>
+                    <td>
+                      <code>{p.sku}</code>
+                    </td>
+                    <td>{p.gstRate}%</td>
+                    <td className={p.stock <= p.reorderLevel ? 'stock low' : 'stock'}>
+                      {p.stock} {p.unit}
+                    </td>
+                    <td>{money(p.price)}</td>
+                    <td>
+                      {role === 'admin' && (
+                        <>
+                          <button
+                            className="text-button"
+                            onClick={() => {
+                              setEditing(p);
+                              setForm({ ...editValues(p), sku: p.sku, openingStock: 0 });
+                              setFormError('');
+                              setShow(true);
+                            }}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                            Edit
+                          </button>
+                          <button
+                            className="text-button danger-text"
+                            onClick={() => {
+                              if (window.confirm(`Deactivate ${p.name}?`))
+                                remove(p._id)
+                                  .unwrap()
+                                  .then(() => notify.success('Product deactivated.'))
+                                  .catch((error) => {
+                                    const message = errorText(error);
+                                    setActionError(message);
+                                    notify.error(message);
+                                  });
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <Empty text="No products found" />
         )}

@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { Download, Printer } from 'lucide-react';
 import { useInvoiceQuery } from '../../services/api.js';
 import type { Invoice } from '../../types/index.js';
-import { Loading, PageHeader, Panel, StateMessage } from '../../components/ui.js';
+import { Loading, PageHeader, Panel, StateMessage, TableScroll } from '../../components/ui.js';
 import { notify } from '../../components/notifications.js';
 
 export function InvoicePdfButton({ invoice }: { invoice: Invoice }) {
@@ -85,26 +85,28 @@ export function InvoiceDetail() {
             </p>
           </div>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Qty</th>
-              <th>GST</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {i.items.map((x, n) => (
-              <tr key={n}>
-                <td>{x.name || x.sku}</td>
-                <td>{x.quantity}</td>
-                <td>{x.gstRate}%</td>
-                <td>{money(x.total)}</td>
+        <TableScroll>
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>GST</th>
+                <th>Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {i.items.map((x, n) => (
+                <tr key={n}>
+                  <td>{x.name || x.sku}</td>
+                  <td>{x.quantity}</td>
+                  <td>{x.gstRate}%</td>
+                  <td>{money(x.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
         <div className="totals">
           <p>
             CGST <b>{money(i.cgst)}</b>

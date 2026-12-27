@@ -29,6 +29,7 @@ import {
   Pagination,
   StateMessage,
   SortableHeader,
+  TableScroll,
   Toolbar,
   Trash2,
 } from '../../components/ui.js';
@@ -161,68 +162,70 @@ export function Customers({ role }: { role: Role }) {
         ) : query.error ? (
           <StateMessage text={errorText(query.error)} retry={query.refetch} />
         ) : query.data?.data.length ? (
-          <table>
-            <thead>
-              <tr>
-                <SortableHeader
-                  label="Name"
-                  field="name"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Contact</th>
-                <th>GSTIN</th>
-                <th>State</th>
-                <SortableHeader
-                  label="Created"
-                  field="createdAt"
-                  sortBy={sortBy}
-                  sortOrder={sortOrder}
-                  onSort={changeSort}
-                />
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.data.map((c) => (
-                <tr key={c._id}>
-                  <td className="strong">
-                    <Link to={`/customers/${c._id}`}>{c.name}</Link>
-                  </td>
-                  <td>
-                    {c.phone}
-                    <br />
-                    <small>{c.email}</small>
-                  </td>
-                  <td>{c.gstin || '\u2014'}</td>
-                  <td>{c.stateCode}</td>
-                  <td>
-                    {c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-IN') : '\u2014'}
-                  </td>
-                  <td>
-                    <button
-                      className="text-button"
-                      onClick={() => {
-                        setEditing(c);
-                        setForm(editValues(c));
-                        setFormError('');
-                        setShow(true);
-                      }}
-                    >
-                      <Pencil size={14} aria-hidden="true" />
-                      Edit
-                    </button>
-                    {role === 'admin' && (
-                      <button className="text-button danger-text" onClick={() => setConfirm(c)}>
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
+          <TableScroll>
+            <table>
+              <thead>
+                <tr>
+                  <SortableHeader
+                    label="Name"
+                    field="name"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Contact</th>
+                  <th>GSTIN</th>
+                  <th>State</th>
+                  <SortableHeader
+                    label="Created"
+                    field="createdAt"
+                    sortBy={sortBy}
+                    sortOrder={sortOrder}
+                    onSort={changeSort}
+                  />
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {query.data.data.map((c) => (
+                  <tr key={c._id}>
+                    <td className="strong">
+                      <Link to={`/customers/${c._id}`}>{c.name}</Link>
+                    </td>
+                    <td>
+                      {c.phone}
+                      <br />
+                      <small>{c.email}</small>
+                    </td>
+                    <td>{c.gstin || '\u2014'}</td>
+                    <td>{c.stateCode}</td>
+                    <td>
+                      {c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-IN') : '\u2014'}
+                    </td>
+                    <td>
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          setEditing(c);
+                          setForm(editValues(c));
+                          setFormError('');
+                          setShow(true);
+                        }}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                        Edit
+                      </button>
+                      {role === 'admin' && (
+                        <button className="text-button danger-text" onClick={() => setConfirm(c)}>
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         ) : (
           <Empty text="No customers found" />
         )}
