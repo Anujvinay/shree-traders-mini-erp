@@ -1,0 +1,142 @@
+# Shree Traders Mini ERP
+
+Shree Traders Mini ERP is a MERN-style trading operations application covering authentication, customers, products, sales orders, GST-aware invoicing, inventory movements, stock ledger history and dashboard summaries.
+
+## Technology stack
+
+- Frontend: React 19, React Router, Redux Toolkit, RTK Query, TypeScript, Vite and Lucide icons
+- Backend: Node.js, Express, TypeScript and Mongoose 9
+- Data and security: MongoDB Atlas, JWT, bcryptjs, Zod 4, Helmet, CORS and rate limiting
+- Verification: Node test runner, Supertest, TypeScript builds and npm audit
+
+## Project structure
+
+```text
+server/src/
+  routes/          route registration and middleware composition
+  controllers/     HTTP parsing and response handling
+  services/        business logic, persistence and transaction boundaries
+  models.ts        Mongoose schemas and indexes
+  domain.ts        GST, money and amount-in-words calculations
+client/src/
+  app/             Redux store
+  services/        RTK Query API contract and cache tags
+  types/           shared frontend types
+  App.tsx          routed application shell and ERP views
+```
+
+Business logic is kept in backend services rather than route handlers. Stock-changing operations, order confirmation, cancellation, invoice creation and sequence generation use transactional service boundaries.
+
+## Installation and configuration
+
+Prerequisites:
+
+- Node.js 20 or newer
+- npm 10 or newer
+- MongoDB Atlas cluster with transaction support
+
+Install and create a local environment file:
+
+```powershell
+npm install
+Copy-Item server/.env.example server/.env
+```
+
+Configure `server/.env` locally. Never commit this file or print its values.
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | API port; defaults to `4000` |
+| `NODE_ENV` | Runtime environment |
+| `MONGODB_URI` | Development Atlas URI targeting `shree_traders_erp` |
+| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test` |
+| `JWT_SECRET` | JWT signing key; production values must be at least 32 characters |
+| `CLIENT_ORIGIN` | Allowed browser origin, normally `http://localhost:5173` |
+
+The test suite requires an explicit `MONGODB_TEST_URI` and refuses to clean or test a database whose name is not exactly `shree_traders_erp_test`.
+
+## Start the application
+
+```powershell
+npm run dev
+npm run dev --workspace server
+npm run dev --workspace client
+```
+
+The API runs on `http://localhost:4000`. Vite runs on `http://localhost:5173` and proxies `/api` requests to the API.
+
+## Seed data
+
+After configuring `MONGODB_URI`, run:
+
+```powershell
+npm run seed --workspace server
+```
+
+The idempotent development seed creates or preserves:
+
+- Two users: one Admin and one Sales User
+- Five customers
+- Ten products with mixed GST rates and stock thresholds
+- Opening stock ledger entries
+
+Demo logins:
+
+- Admin: `admin@shreetraders.in` / `Admin@123`
+- Sales User: `sales@shreetraders.in` / `Sales@123`
+
+These are development fixtures only and must not be reused as production credentials.
+
+## Implemented modules
+
+- JWT authentication with stale-user handling and role-based authorization for Admin and Sales User workflows.
+- Customer CRUD, GSTIN/state validation, search and pagination.
+- Product CRUD, unique SKU handling, GST rates, reorder thresholds and protected stock fields.
+- Draft sales orders with multiple lines, server-side pricing and quantity editing.
+- Transactional draft confirmation with guarded stock deduction and insufficient-stock rollback.
+- Admin-only cancellation with exactly-once stock restoration and compensating ledger entries.
+- Inventory list, low-stock filtering, paginated stock ledger, running balances, order references, users and timestamps.
+- Invoice generation, immutable historical snapshots, CGST/SGST versus IGST, amount-in-words and print layout.
+- Dashboard metrics based on actual current-month sales, order status, top products and low stock.
+- Responsive enterprise interface with persisted dark mode by default and an accessible light theme alternative.
+
+## Pricing and invoice assumptions
+
+Product price is server-authoritative. The order API accepts product IDs and quantities; it derives the rate from the current product record to prevent client-side price tampering. Draft edits recalculate from the current server price. Confirmed orders and generated invoices retain their historical line-price snapshots.
+
+GST is calculated on the server. Madhya Pradesh state code `23` uses CGST/SGST; interstate orders use IGST. Financial values are rounded to two decimal places.
+
+Order and invoice numbers use transaction-safe counters with `SO-YYYY-0001` and `INV-YYYY-0001` formats. Confirmation, cancellation and invoice generation preserve stock, ledger and invoice consistency through MongoDB transactions.
+
+## Verification commands and latest results
+
+```powershell
+npm run build --workspace server
+npm run build --workspace client
+npm test --workspace server
+npm run test:integration --workspace server
+npm audit --json
+npm audit --omit=dev --json
+```
+
+Latest verified results:
+
+- Backend build: passed
+- Frontend build: passed
+- Domain tests: 5/5 passed
+- Atlas integration tests: 22/22 passed against isolated `shree_traders_erp_test`
+- Full audit: exit code 0, zero vulnerabilities
+- Production-only audit: exit code 0, zero vulnerabilities
+
+Frontend automated tests and lint scripts are not configured. Browser verification is performed separately during independent review; this repository does not claim automated frontend E2E coverage.
+
+## Current limitations and future improvements
+
+- No frontend unit/E2E test harness, CI workflow, Swagger/OpenAPI document, PDF download or data-export feature is included.
+- Browser authentication uses local storage for this assignment; a production deployment should consider secure HttpOnly cookies and CSRF protection.
+- The interface is optimized for the assignment’s laptop/mobile layouts and uses print CSS for invoices; a production rollout would still require broader browser/device QA.
+- Potential future work includes CI security checks, audit logging, richer order detail actions and formal frontend component tests.
+
+## Security and repository hygiene
+
+Actual `.env` files, the assignment PDF, internal `.local-dev` review material, screenshots, `node_modules`, build outputs, logs and temporary files are excluded by `.gitignore`. Only `.env.example`, source, tests, manifests, lockfiles and required public documentation belong in Git.
