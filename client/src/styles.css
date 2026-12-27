@@ -385,10 +385,10 @@
     color: var(--accent);
   }
   .toolbar {
-    @apply mb-3.5 flex items-center justify-between;
+    @apply mb-3.5 flex flex-wrap items-center justify-between gap-3;
   }
   .search {
-    @apply flex h-10 w-[300px] items-center gap-2 rounded-[7px] px-3;
+    @apply flex h-10 w-[300px] max-w-full items-center gap-2 rounded-[7px] px-3;
     background: var(--surface);
     border: 1px solid var(--border);
     color: var(--muted);
@@ -459,7 +459,7 @@
     box-shadow: 0 20px 70px #02061740;
   }
   .modal-wide {
-    @apply w-[min(760px,92vw)] max-w-[92vw];
+    @apply w-[min(760px,92vw)] max-w-full;
   }
   .modal .panel-head {
     @apply px-0 pb-2;
@@ -509,11 +509,11 @@
     color: var(--accent);
   }
   .login {
-    @apply relative grid min-h-screen place-items-center p-5;
+    @apply relative grid min-h-screen w-full place-items-center p-5;
     background: var(--bg);
   }
   .login-card {
-    @apply w-[410px] rounded-[14px] p-10;
+    @apply w-full max-w-[410px] rounded-[14px] p-10;
     box-shadow: 0 18px 50px #02061740;
   }
   .login-card .brand-mark {
@@ -526,7 +526,7 @@
     @apply mt-7;
   }
   .login-toolbar {
-    @apply absolute right-6 top-6;
+    @apply absolute right-4 top-4 z-10;
   }
   .invoice-actions,
   .export-action {
