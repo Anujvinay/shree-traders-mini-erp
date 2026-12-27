@@ -44,14 +44,14 @@ Copy-Item server/.env.example server/.env
 
 Configure `server/.env` locally. Never commit this file or print its values.
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | API port; defaults to `4000` |
-| `NODE_ENV` | Runtime environment |
-| `MONGODB_URI` | Development Atlas URI targeting `shree_traders_erp` |
-| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test` |
-| `JWT_SECRET` | JWT signing key; production values must be at least 32 characters |
-| `CLIENT_ORIGIN` | Allowed browser origin, normally `http://localhost:5173` |
+| Variable           | Purpose                                                           |
+| ------------------ | ----------------------------------------------------------------- |
+| `PORT`             | API port; defaults to `4000`                                      |
+| `NODE_ENV`         | Runtime environment                                               |
+| `MONGODB_URI`      | Development Atlas URI targeting `shree_traders_erp`               |
+| `MONGODB_TEST_URI` | Separate Atlas URI targeting `shree_traders_erp_test`             |
+| `JWT_SECRET`       | JWT signing key; production values must be at least 32 characters |
+| `CLIENT_ORIGIN`    | Allowed browser origin, normally `http://localhost:5173`          |
 
 The test suite requires an explicit `MONGODB_TEST_URI` and refuses to clean or test a database whose name is not exactly `shree_traders_erp_test`.
 
